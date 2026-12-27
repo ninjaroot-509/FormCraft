@@ -1,6 +1,6 @@
 # FormCraft
 
-Projet en préparation sous licence MIT. Le MVP reste à implémenter.
+Moteur de formulaires en développement sous licence MIT. Le MVP prend en charge les champs texte et la validation des champs requis.
 
 ## Plan de travail
 
@@ -15,3 +15,20 @@ Critère de validation du MVP — Rendre un champ requis et refuser une soumissi
 node --version && node --test setup.test.mjs
 
 Ce contrôle vérifie uniquement les prérequis et la documentation. Lors du premier développement, verrouiller les dépendances et ajouter le test fonctionnel décrit ci-dessus.
+
+## Démarrage du MVP
+
+Avec Node.js 22.13 ou une version supérieure compatible avec les dépendances :
+
+```sh
+npm ci
+npm run dev
+```
+
+Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs texte et une fonction `onSubmit`. Les champs marqués `required` refusent les valeurs vides ou composées uniquement d'espaces. Les valeurs valides sont transmises à la fonction de soumission. L'exemple dans `src/main.tsx` montre son utilisation. Les schémas doivent être fournis par du code de confiance ; l'import et la validation de schémas externes ne font pas encore partie du MVP.
+
+```sh
+node --test setup.test.mjs
+npm test
+npm run build
+```

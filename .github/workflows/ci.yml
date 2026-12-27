@@ -25,4 +25,10 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Run Node tests
-        run: node --test
+        run: node --test setup.test.mjs
+      - name: Install dependencies
+        run: npm ci
+      - name: Run functional tests
+        run: npm test
+      - name: Build application
+        run: npm run build
