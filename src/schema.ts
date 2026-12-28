@@ -7,8 +7,11 @@ const field = z.strictObject({
   label: z.string().trim().min(1).max(200),
   type: z.enum(['text', 'textarea']).optional(),
   required: z.boolean().optional(),
+  minLength: z.number().int().min(0).max(100_000).optional(),
+  maxLength: z.number().int().min(0).max(100_000).optional(),
   showWhen: z.strictObject({ field: z.string(), equals: z.string().max(1000) }).optional(),
-})
+}).refine(item => item.minLength === undefined || item.maxLength === undefined || item.minLength <= item.maxLength,
+  'Minimum length must not exceed maximum length')
 
 const schema = z.strictObject({ fields: z.array(field).min(1).max(100) })
   .refine(({ fields }) => new Set(fields.map(item => item.name)).size === fields.length,

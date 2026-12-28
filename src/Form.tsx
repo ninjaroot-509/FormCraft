@@ -1,8 +1,14 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react'
-import { z } from 'zod'
 
 export type FormSchema = {
-  fields: { name: string; label: string; type?: 'text' | 'textarea'; required?: boolean; showWhen?: { field: string; equals: string } }[]
+  fields: { name: string; label: string; type?: 'text' | 'textarea'; required?: boolean; minLength?: number; maxLength?: number; showWhen?: { field: string; equals: string } }[]
+}
+
+function fieldError(field: FormSchema['fields'][number], value: string): string | undefined {
+  if (field.required && !value.trim()) return 'Ce champ est requis.'
+  if (value.length === 0) return undefined
+  if (field.minLength !== undefined && value.length < field.minLength) return `Minimum : ${field.minLength} caractères.`
+  if (field.maxLength !== undefined && value.length > field.maxLength) return `Maximum : ${field.maxLength} caractères.`
 }
 
 type Props = { schema: FormSchema; onSubmit: (values: Record<string, string>) => void }
@@ -25,8 +31,8 @@ export function Form({ schema, onSubmit }: Props) {
     const result = new Map<string, string>()
     for (const field of visibleFields) {
       const value = values.get(field.name) ?? ''
-      const rule = field.required ? z.string().trim().min(1) : z.string()
-      if (!rule.safeParse(value).success) nextErrors.set(field.name, 'Ce champ est requis.')
+      const error = fieldError(field, value)
+      if (error) nextErrors.set(field.name, error)
       result.set(field.name, value)
     }
     setErrors(nextErrors)
@@ -40,18 +46,19 @@ export function Form({ schema, onSubmit }: Props) {
       const errorId = `${inputId}-error`
       const inputProps = {
         id: inputId, name: field.name, value: values.get(field.name) ?? '', required: field.required,
+        minLength: field.minLength, maxLength: field.maxLength,
         'aria-invalid': errors.has(field.name), 'aria-describedby': errors.has(field.name) ? errorId : undefined,
         onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
           const value = event.target.value
           setValues(previous => new Map(previous).set(field.name, value))
-          if (!field.required || value.trim()) {
-            setErrors(previous => {
-              if (!previous.has(field.name)) return previous
-              const next = new Map(previous)
-              next.delete(field.name)
-              return next
-            })
-          }
+          setErrors(previous => {
+            if (!previous.has(field.name)) return previous
+            const next = new Map(previous)
+            const error = fieldError(field, value)
+            if (error) next.set(field.name, error)
+            else next.delete(field.name)
+            return next
+          })
         },
       }
       return <div key={field.name}>
