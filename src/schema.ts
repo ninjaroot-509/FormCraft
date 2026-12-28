@@ -5,6 +5,7 @@ const field = z.strictObject({
   name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)
     .refine(name => !Object.hasOwn(Object.prototype, name), 'Reserved field name'),
   label: z.string().trim().min(1).max(200),
+  type: z.enum(['text', 'textarea']).optional(),
   required: z.boolean().optional(),
   showWhen: z.strictObject({ field: z.string(), equals: z.string().max(1000) }).optional(),
 })

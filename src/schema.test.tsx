@@ -1,9 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { Form } from './Form'
 import { parseFormSchema } from './schema'
+
+afterEach(cleanup)
 
 test('renders and submits a validated imported schema', async () => {
   const imported = parseFormSchema('{"fields":[{"name":"email","label":"Email","required":true}]}')
@@ -38,4 +40,25 @@ test.each([
 test('accepts a condition referring to a preceding imported field', () => {
   const fields = [{ name: 'a', label: 'A' }, { name: 'b', label: 'B', showWhen: { field: 'a', equals: 'x' } }]
   expect(parseFormSchema(JSON.stringify({ fields }))).toEqual({ fields })
+})
+
+test('imports and submits a conditional multiline field', async () => {
+  const imported = parseFormSchema(JSON.stringify({ fields: [
+    { name: 'choice', label: 'Choice', type: 'text' },
+    { name: 'notes', label: 'Notes', type: 'textarea', required: true, showWhen: { field: 'choice', equals: 'yes' } },
+  ] }))
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(<Form schema={imported} onSubmit={onSubmit} />)
+  expect(screen.queryByRole('textbox', { name: /notes/i })).not.toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: /choice/i }), 'yes')
+  const notes = screen.getByRole('textbox', { name: /notes/i })
+  expect(notes.tagName).toBe('TEXTAREA')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(notes).toHaveAttribute('aria-invalid', 'true')
+  expect(onSubmit).not.toHaveBeenCalled()
+  await user.type(notes, 'first{enter}second')
+  expect(notes).toHaveAttribute('aria-invalid', 'false')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).toHaveBeenCalledWith({ choice: 'yes', notes: 'first\nsecond' })
 })

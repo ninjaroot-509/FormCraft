@@ -25,9 +25,9 @@ npm ci
 npm run dev
 ```
 
-Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs texte et une fonction `onSubmit`. Les champs marqués `required` refusent les valeurs vides ou composées uniquement d'espaces. Les valeurs valides sont transmises à la fonction de soumission. L'exemple dans `src/main.tsx` montre son utilisation.
+Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs texte et une fonction `onSubmit`. Par défaut, un champ est sur une ligne ; `type: 'textarea'` permet une réponse sur plusieurs lignes. Les champs marqués `required` refusent les valeurs vides ou composées uniquement d'espaces. Les valeurs valides sont transmises à la fonction de soumission. L'exemple dans `src/main.tsx` montre son utilisation.
 
-Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `src/schema.ts` avant de le transmettre à `Form` et gérer les exceptions pour informer l'utilisateur. L'import accepte uniquement les champs texte actuels (`name`, `label`, `required`, `showWhen`), refuse les propriétés inconnues et les noms réservés ou dupliqués, et limite la taille à 100 000 caractères et 100 champs. Les libellés sont affichés comme texte par React.
+Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `src/schema.ts` avant de le transmettre à `Form` et gérer les exceptions pour informer l'utilisateur. L'import accepte uniquement les propriétés `name`, `label`, `type` (`text` ou `textarea`), `required` et `showWhen`, refuse les propriétés inconnues et les noms réservés ou dupliqués, et limite la taille à 100 000 caractères et 100 champs. Les libellés sont affichés comme texte par React.
 
 Un champ peut définir `showWhen: { field: 'nomDuChamp', equals: 'valeur' }` pour apparaître lorsque le champ précédent référencé est visible et contient exactement cette valeur. Les références doivent viser un champ défini plus haut. Un champ masqué n'est ni validé ni soumis et ne déclenche pas d'autres conditions. Sa valeur reste en mémoire si le champ redevient visible.
 
