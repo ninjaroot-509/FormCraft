@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Form } from './Form'
@@ -88,4 +88,32 @@ test('clears only corrected required field errors while typing', async () => {
   expect(first).not.toHaveAttribute('aria-describedby')
   expect(second).toHaveAttribute('aria-invalid', 'true')
   expect(screen.getAllByRole('alert')).toHaveLength(1)
+})
+
+test('validates text lengths and updates errors as values are corrected', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [
+    { name: 'name', label: 'Name', required: true, minLength: 3, maxLength: 5 },
+    { name: 'notes', label: 'Notes', type: 'textarea', minLength: 2 },
+  ] }} onSubmit={onSubmit} />)
+  const name = screen.getByRole('textbox', { name: /name/i })
+  const notes = screen.getByRole('textbox', { name: /notes/i })
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(screen.getByRole('alert')).toHaveTextContent('requis')
+  await user.type(name, 'ab')
+  expect(screen.getByRole('alert')).toHaveTextContent('Minimum : 3')
+  await user.type(name, 'c')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ name: 'abc', notes: '' })
+  fireEvent.change(name, { target: { value: 'abcdef' } })
+  await user.type(notes, 'x')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(screen.getAllByRole('alert')).toHaveLength(2)
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  fireEvent.change(name, { target: { value: 'abcde' } })
+  await user.type(notes, 'y')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ name: 'abcde', notes: 'xy' })
 })
