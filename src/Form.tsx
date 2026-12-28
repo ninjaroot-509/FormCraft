@@ -42,7 +42,18 @@ export function Form({ schema, onSubmit }: Props) {
         <label htmlFor={inputId}>{field.label}{field.required && ' *'}</label>
         <input id={inputId} name={field.name} value={values.get(field.name) ?? ''} required={field.required}
           aria-invalid={errors.has(field.name)} aria-describedby={errors.has(field.name) ? errorId : undefined}
-          onChange={event => setValues(new Map(values).set(field.name, event.target.value))} />
+          onChange={event => {
+            const value = event.target.value
+            setValues(previous => new Map(previous).set(field.name, value))
+            if (!field.required || value.trim()) {
+              setErrors(previous => {
+                if (!previous.has(field.name)) return previous
+                const next = new Map(previous)
+                next.delete(field.name)
+                return next
+              })
+            }
+          }} />
         {errors.has(field.name) && <p id={errorId} role="alert">{errors.get(field.name)}</p>}
       </div>
     })}
