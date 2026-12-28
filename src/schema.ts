@@ -6,11 +6,15 @@ const field = z.strictObject({
     .refine(name => !Object.hasOwn(Object.prototype, name), 'Reserved field name'),
   label: z.string().trim().min(1).max(200),
   required: z.boolean().optional(),
+  showWhen: z.strictObject({ field: z.string(), equals: z.string().max(1000) }).optional(),
 })
 
 const schema = z.strictObject({ fields: z.array(field).min(1).max(100) })
   .refine(({ fields }) => new Set(fields.map(item => item.name)).size === fields.length,
     'Field names must be unique')
+  .refine(({ fields }) => fields.every((item, index) => !item.showWhen ||
+    fields.slice(0, index).some(previous => previous.name === item.showWhen?.field)),
+    'Conditions must reference a preceding field')
 
 /** Parse untrusted JSON before passing it to Form. Throws on invalid input. */
 export function parseFormSchema(json: string): FormSchema {

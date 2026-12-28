@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 
 export type FormSchema = {
-  fields: { name: string; label: string; required?: boolean }[]
+  fields: { name: string; label: string; required?: boolean; showWhen?: { field: string; equals: string } }[]
 }
 
 type Props = { schema: FormSchema; onSubmit: (values: Record<string, string>) => void }
@@ -11,12 +11,19 @@ export function Form({ schema, onSubmit }: Props) {
   const id = useId()
   const [values, setValues] = useState<Map<string, string>>(() => new Map())
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
+  const visibleNames = new Set<string>()
+  const visibleFields = schema.fields.filter(field => {
+    const condition = field.showWhen
+    const visible = !condition || (visibleNames.has(condition.field) && (values.get(condition.field) ?? '') === condition.equals)
+    if (visible) visibleNames.add(field.name)
+    return visible
+  })
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const nextErrors = new Map<string, string>()
     const result = new Map<string, string>()
-    for (const field of schema.fields) {
+    for (const field of visibleFields) {
       const value = values.get(field.name) ?? ''
       const rule = field.required ? z.string().trim().min(1) : z.string()
       if (!rule.safeParse(value).success) nextErrors.set(field.name, 'Ce champ est requis.')
@@ -27,7 +34,8 @@ export function Form({ schema, onSubmit }: Props) {
   }
 
   return <form onSubmit={submit} noValidate>
-    {schema.fields.map((field, index) => {
+    {visibleFields.map(field => {
+      const index = schema.fields.indexOf(field)
       const inputId = `${id}-${index}`
       const errorId = `${inputId}-error`
       return <div key={field.name}>
