@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Form } from './Form'
-import { parseFormSchema } from './schema'
+import { exportFormSchema, parseFormSchema } from './schema'
 
 afterEach(cleanup)
 
@@ -61,4 +61,19 @@ test('imports and submits a conditional multiline field', async () => {
   expect(notes).toHaveAttribute('aria-invalid', 'false')
   await user.click(screen.getByRole('button', { name: /envoyer/i }))
   expect(onSubmit).toHaveBeenCalledWith({ choice: 'yes', notes: 'first\nsecond' })
+})
+
+test('exports and reimports a schema including conditions and multiline fields', () => {
+  const original = { fields: [
+    { name: 'choice', label: 'Choice', type: 'text' as const },
+    { name: 'notes', label: 'Notes', type: 'textarea' as const, required: true, showWhen: { field: 'choice', equals: 'yes' } },
+  ] }
+  expect(parseFormSchema(exportFormSchema(original))).toEqual(original)
+})
+
+test('rejects invalid schemas and serialized schemas beyond the import limit', () => {
+  expect(() => exportFormSchema({ fields: [{ name: 'a', label: 'A' }, { name: 'a', label: 'B' }] })).toThrow()
+  expect(() => exportFormSchema({ fields: [{ name: 'a', label: 'A', showWhen: { field: 'missing', equals: 'x' } }] })).toThrow()
+  const fields = Array.from({ length: 100 }, (_, index) => ({ name: `f${index}`, label: '\\'.repeat(200) }))
+  expect(() => exportFormSchema({ fields: fields.map((item, index) => ({ ...item, ...(index && { showWhen: { field: 'f0', equals: '\\'.repeat(1000) } }) })) })).toThrow('Schema is too large')
 })

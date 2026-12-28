@@ -17,8 +17,17 @@ const schema = z.strictObject({ fields: z.array(field).min(1).max(100) })
     fields.slice(0, index).some(previous => previous.name === item.showWhen?.field)),
     'Conditions must reference a preceding field')
 
+const MAX_SCHEMA_LENGTH = 100_000
+
 /** Parse untrusted JSON before passing it to Form. Throws on invalid input. */
 export function parseFormSchema(json: string): FormSchema {
-  if (json.length > 100_000) throw new Error('Schema is too large')
+  if (json.length > MAX_SCHEMA_LENGTH) throw new Error('Schema is too large')
   return schema.parse(JSON.parse(json))
+}
+
+/** Validate and serialize a schema into JSON accepted by parseFormSchema. */
+export function exportFormSchema(value: FormSchema): string {
+  const json = JSON.stringify(schema.parse(value))
+  if (json.length > MAX_SCHEMA_LENGTH) throw new Error('Schema is too large')
+  return json
 }
