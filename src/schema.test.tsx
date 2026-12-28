@@ -25,8 +25,17 @@ test.each([
   JSON.stringify({ fields: [{ name: 'a', label: 'A' }, { name: 'a', label: 'B' }] }),
   JSON.stringify({ fields: [{ name: 'a', label: 'A', type: 'script' }] }),
   JSON.stringify({ fields: [{ name: 'a', label: ' ', required: 'yes' }] }),
+  JSON.stringify({ fields: [{ name: 'a', label: 'A', showWhen: { field: 'a', equals: 'x' } }] }),
+  JSON.stringify({ fields: [{ name: 'a', label: 'A', showWhen: { field: 'b', equals: 'x' } }, { name: 'b', label: 'B' }] }),
+  JSON.stringify({ fields: [{ name: 'a', label: 'A' }, { name: 'b', label: 'B', showWhen: { field: 'missing', equals: 'x' } }] }),
+  JSON.stringify({ fields: [{ name: 'a', label: 'A' }, { name: 'b', label: 'B', showWhen: { field: 'a', equals: 'x', extra: true } }] }),
   JSON.stringify({ fields: Array.from({ length: 101 }, (_, i) => ({ name: `f${i}`, label: 'X' })) }),
   ' '.repeat(100_001),
 ])('rejects an invalid imported schema', input => {
   expect(() => parseFormSchema(input)).toThrow()
+})
+
+test('accepts a condition referring to a preceding imported field', () => {
+  const fields = [{ name: 'a', label: 'A' }, { name: 'b', label: 'B', showWhen: { field: 'a', equals: 'x' } }]
+  expect(parseFormSchema(JSON.stringify({ fields }))).toEqual({ fields })
 })

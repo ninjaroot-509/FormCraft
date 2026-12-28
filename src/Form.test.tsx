@@ -41,3 +41,31 @@ test('handles field names that collide with object properties', async () => {
   expect(onSubmit.mock.calls[0][0]).toEqual(JSON.parse('{"constructor":"one","__proto__":"two","toString":"three"}'))
   expect(Object.hasOwn(onSubmit.mock.calls[0][0], '__proto__')).toBe(true)
 })
+
+test('conditionally renders, validates and submits only visible fields', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [
+    { name: 'choice', label: 'Choice' },
+    { name: 'detail', label: 'Detail', required: true, showWhen: { field: 'choice', equals: 'yes' } },
+    { name: 'extra', label: 'Extra', showWhen: { field: 'detail', equals: 'keep' } },
+  ] }} onSubmit={onSubmit} />)
+  expect(screen.queryByRole('textbox', { name: /detail/i })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ choice: '' })
+  await user.type(screen.getByRole('textbox', { name: /choice/i }), 'yes')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  await user.type(screen.getByRole('textbox', { name: /detail/i }), 'keep')
+  await user.type(screen.getByRole('textbox', { name: /extra/i }), 'saved')
+  await user.clear(screen.getByRole('textbox', { name: /choice/i }))
+  expect(screen.queryByRole('textbox', { name: /extra/i })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ choice: '' })
+  await user.type(screen.getByRole('textbox', { name: /choice/i }), 'yes')
+  expect(screen.getByRole('textbox', { name: /detail/i })).toHaveValue('keep')
+  expect(screen.getByRole('textbox', { name: /extra/i })).toHaveValue('saved')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ choice: 'yes', detail: 'keep', extra: 'saved' })
+})
