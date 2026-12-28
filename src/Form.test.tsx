@@ -69,3 +69,23 @@ test('conditionally renders, validates and submits only visible fields', async (
   await user.click(screen.getByRole('button', { name: /envoyer/i }))
   expect(onSubmit).toHaveBeenLastCalledWith({ choice: 'yes', detail: 'keep', extra: 'saved' })
 })
+
+test('clears only corrected required field errors while typing', async () => {
+  const user = userEvent.setup()
+  render(<Form schema={{ fields: [
+    { name: 'first', label: 'First', required: true },
+    { name: 'second', label: 'Second', required: true },
+  ] }} onSubmit={vi.fn()} />)
+  const first = screen.getByRole('textbox', { name: /first/i })
+  const second = screen.getByRole('textbox', { name: /second/i })
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(first).toHaveAttribute('aria-describedby')
+  expect(second).toHaveAttribute('aria-invalid', 'true')
+  await user.type(first, ' ')
+  expect(first).toHaveAttribute('aria-invalid', 'true')
+  await user.type(first, 'x')
+  expect(first).toHaveAttribute('aria-invalid', 'false')
+  expect(first).not.toHaveAttribute('aria-describedby')
+  expect(second).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+})
