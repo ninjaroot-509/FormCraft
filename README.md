@@ -27,6 +27,8 @@ npm run dev
 
 Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs texte et une fonction `onSubmit`. Par défaut, un champ est sur une ligne ; `type: 'textarea'` permet une réponse sur plusieurs lignes. Les champs marqués `required` refusent les valeurs vides ou composées uniquement d'espaces. Les valeurs valides sont transmises à la fonction de soumission. L'exemple dans `src/main.tsx` montre son utilisation.
 
+La prop facultative `initialValues` initialise les valeurs au montage, par nom de champ. Elles déclenchent les conditions et sont validées à la soumission ; les champs masqués ou absents du schéma ne sont pas soumis. Modifier la prop ensuite ne remplace pas les saisies : remonter `Form` avec une nouvelle clé pour initialiser un autre formulaire.
+
 Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `src/schema.ts` avant de le transmettre à `Form` et gérer les exceptions pour informer l'utilisateur. L'import accepte uniquement les propriétés `name`, `label`, `type` (`text` ou `textarea`), `required`, `minLength`, `maxLength` et `showWhen`, refuse les propriétés inconnues et les noms réservés ou dupliqués, et limite la taille à 100 000 caractères et 100 champs. Les libellés sont affichés comme texte par React.
 
 Les bornes facultatives `minLength` et `maxLength` comptent les unités UTF-16, comme les attributs HTML correspondants. Une valeur facultative vide reste valide ; les bornes s'appliquent aux valeurs non vides. La borne minimale ne peut pas dépasser la maximale.

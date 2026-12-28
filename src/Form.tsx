@@ -11,11 +11,11 @@ function fieldError(field: FormSchema['fields'][number], value: string): string 
   if (field.maxLength !== undefined && value.length > field.maxLength) return `Maximum : ${field.maxLength} caractères.`
 }
 
-type Props = { schema: FormSchema; onSubmit: (values: Record<string, string>) => void }
+type Props = { schema: FormSchema; initialValues?: Record<string, string>; onSubmit: (values: Record<string, string>) => void }
 
-export function Form({ schema, onSubmit }: Props) {
+export function Form({ schema, initialValues, onSubmit }: Props) {
   const id = useId()
-  const [values, setValues] = useState<Map<string, string>>(() => new Map())
+  const [values, setValues] = useState<Map<string, string>>(() => new Map(Object.entries(initialValues ?? {})))
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
   const visibleNames = new Set<string>()
   const visibleFields = schema.fields.filter(field => {

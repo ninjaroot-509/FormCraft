@@ -117,3 +117,24 @@ test('validates text lengths and updates errors as values are corrected', async 
   await user.click(screen.getByRole('button', { name: /envoyer/i }))
   expect(onSubmit).toHaveBeenLastCalledWith({ name: 'abcde', notes: 'xy' })
 })
+
+test('initial values drive conditions and validation without submitting unknown or hidden fields', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  const schema = { fields: [
+    { name: 'choice', label: 'Choice' },
+    { name: 'detail', label: 'Detail', minLength: 3, showWhen: { field: 'choice', equals: 'yes' } },
+    { name: 'hidden', label: 'Hidden', showWhen: { field: 'choice', equals: 'no' } },
+  ] }
+  const { rerender } = render(<Form schema={schema} initialValues={{ choice: 'yes', detail: 'ab', hidden: 'secret', unknown: 'ignored' }} onSubmit={onSubmit} />)
+  expect(screen.getByRole('textbox', { name: /detail/i })).toHaveValue('ab')
+  expect(screen.queryByRole('textbox', { name: /hidden/i })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('Minimum : 3')
+  await user.type(screen.getByRole('textbox', { name: /detail/i }), 'c')
+  rerender(<Form schema={schema} initialValues={{ choice: 'no' }} onSubmit={onSubmit} />)
+  expect(screen.getByRole('textbox', { name: /choice/i })).toHaveValue('yes')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).toHaveBeenCalledWith({ choice: 'yes', detail: 'abc' })
+})
