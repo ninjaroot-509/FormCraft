@@ -25,7 +25,9 @@ npm ci
 npm run dev
 ```
 
-Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs texte et une fonction `onSubmit`. Les champs marqués `required` refusent les valeurs vides ou composées uniquement d'espaces. Les valeurs valides sont transmises à la fonction de soumission. L'exemple dans `src/main.tsx` montre son utilisation. Les schémas doivent être fournis par du code de confiance ; l'import et la validation de schémas externes ne font pas encore partie du MVP.
+Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs texte et une fonction `onSubmit`. Les champs marqués `required` refusent les valeurs vides ou composées uniquement d'espaces. Les valeurs valides sont transmises à la fonction de soumission. L'exemple dans `src/main.tsx` montre son utilisation.
+
+Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `src/schema.ts` avant de le transmettre à `Form` et gérer les exceptions pour informer l'utilisateur. L'import accepte uniquement les champs texte actuels (`name`, `label`, `required`), refuse les propriétés inconnues et les noms réservés ou dupliqués, et limite la taille à 100 000 caractères et 100 champs. Les libellés sont affichés comme texte par React.
 
 ```sh
 node --test setup.test.mjs
