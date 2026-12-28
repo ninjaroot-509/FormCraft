@@ -31,6 +31,8 @@ Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `
 
 Un champ peut définir `showWhen: { field: 'nomDuChamp', equals: 'valeur' }` pour apparaître lorsque le champ précédent référencé est visible et contient exactement cette valeur. Les références doivent viser un champ défini plus haut. Un champ masqué n'est ni validé ni soumis et ne déclenche pas d'autres conditions. Sa valeur reste en mémoire si le champ redevient visible.
 
+Pour exporter un schéma, appeler `exportFormSchema(schema)` depuis `src/schema.ts`. La fonction valide le schéma, puis renvoie une chaîne JSON réimportable avec `parseFormSchema` ; elle lève une exception pour les données invalides ou dépassant la limite de taille.
+
 ```sh
 node --test setup.test.mjs
 npm test
