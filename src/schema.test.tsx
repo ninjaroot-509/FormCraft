@@ -27,6 +27,8 @@ test.each([
   JSON.stringify({ fields: [{ name: 'a', label: 'A' }, { name: 'a', label: 'B' }] }),
   JSON.stringify({ fields: [{ name: 'a', label: 'A', type: 'script' }] }),
   JSON.stringify({ fields: [{ name: 'a', label: ' ', required: 'yes' }] }),
+  JSON.stringify({ fields: [{ name: 'a', label: 'A', description: ' ' }] }),
+  JSON.stringify({ fields: [{ name: 'a', label: 'A', description: 'x'.repeat(1001) }] }),
   JSON.stringify({ fields: [{ name: 'a', label: 'A', minLength: 4, maxLength: 3 }] }),
   JSON.stringify({ fields: [{ name: 'a', label: 'A', maxLength: -1 }] }),
   JSON.stringify({ fields: [{ name: 'a', label: 'A', minLength: 1.5 }] }),
@@ -79,4 +81,21 @@ test('rejects invalid schemas and serialized schemas beyond the import limit', (
   expect(() => exportFormSchema({ fields: [{ name: 'a', label: 'A', showWhen: { field: 'missing', equals: 'x' } }] })).toThrow()
   const fields = Array.from({ length: 100 }, (_, index) => ({ name: `f${index}`, label: '\\'.repeat(200) }))
   expect(() => exportFormSchema({ fields: fields.map((item, index) => ({ ...item, ...(index && { showWhen: { field: 'f0', equals: '\\'.repeat(1000) } }) })) })).toThrow('Schema is too large')
+})
+
+test('links imported help and errors to a conditional textarea', async () => {
+  const schema = parseFormSchema(JSON.stringify({ fields: [
+    { name: 'choice', label: 'Choice' },
+    { name: 'notes', label: 'Notes', type: 'textarea', description: 'Explain your choice.', required: true, showWhen: { field: 'choice', equals: 'yes' } },
+  ] }))
+  const user = userEvent.setup()
+  render(<Form schema={schema} onSubmit={vi.fn()} />)
+  expect(screen.queryByText('Explain your choice.')).not.toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: /choice/i }), 'yes')
+  const notes = screen.getByRole('textbox', { name: /notes/i })
+  expect(notes).toHaveAccessibleDescription('Explain your choice.')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(notes).toHaveAccessibleDescription('Explain your choice. Ce champ est requis.')
+  await user.type(notes, 'ok')
+  expect(notes).toHaveAccessibleDescription('Explain your choice.')
 })

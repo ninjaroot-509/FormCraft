@@ -1,7 +1,7 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react'
 
 export type FormSchema = {
-  fields: { name: string; label: string; type?: 'text' | 'textarea'; required?: boolean; minLength?: number; maxLength?: number; showWhen?: { field: string; equals: string } }[]
+  fields: { name: string; label: string; description?: string; type?: 'text' | 'textarea'; required?: boolean; minLength?: number; maxLength?: number; showWhen?: { field: string; equals: string } }[]
 }
 
 function fieldError(field: FormSchema['fields'][number], value: string): string | undefined {
@@ -44,10 +44,12 @@ export function Form({ schema, initialValues, onSubmit }: Props) {
       const index = schema.fields.indexOf(field)
       const inputId = `${id}-${index}`
       const errorId = `${inputId}-error`
+      const descriptionId = `${inputId}-description`
+      const describedBy = [field.description ? descriptionId : undefined, errors.has(field.name) ? errorId : undefined].filter(Boolean).join(' ') || undefined
       const inputProps = {
         id: inputId, name: field.name, value: values.get(field.name) ?? '', required: field.required,
         minLength: field.minLength, maxLength: field.maxLength,
-        'aria-invalid': errors.has(field.name), 'aria-describedby': errors.has(field.name) ? errorId : undefined,
+        'aria-invalid': errors.has(field.name), 'aria-describedby': describedBy,
         onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
           const value = event.target.value
           setValues(previous => new Map(previous).set(field.name, value))
@@ -64,6 +66,7 @@ export function Form({ schema, initialValues, onSubmit }: Props) {
       return <div key={field.name}>
         <label htmlFor={inputId}>{field.label}{field.required && ' *'}</label>
         {field.type === 'textarea' ? <textarea {...inputProps} /> : <input {...inputProps} />}
+        {field.description && <p id={descriptionId}>{field.description}</p>}
         {errors.has(field.name) && <p id={errorId} role="alert">{errors.get(field.name)}</p>}
       </div>
     })}
