@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Form } from './Form'
@@ -278,4 +278,23 @@ test('async validation ignores hidden fields and a response invalidated by going
   resolve({ last: 'obsolete' })
   expect(onSubmit).not.toHaveBeenCalled()
   expect(screen.queryByText('obsolete')).not.toBeInTheDocument()
+})
+
+
+test('an older async result cannot override a newer validation', async () => {
+  const user = userEvent.setup()
+  const requests: Array<(errors: Record<string, string>) => void> = []
+  const validateAsync = vi.fn(() => new Promise<Record<string, string>>(resolve => requests.push(resolve)))
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [{ name: 'name', label: 'Name' }] }} validateAsync={validateAsync} onSubmit={onSubmit} />)
+  const input = screen.getByRole('textbox', { name: 'Name' })
+  await user.type(input, 'old')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  await user.type(input, ' new')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  await act(async () => { requests[1]({}); await Promise.resolve() })
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  await act(async () => { requests[0]({ name: 'stale' }); await Promise.resolve() })
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('stale')).not.toBeInTheDocument()
 })
