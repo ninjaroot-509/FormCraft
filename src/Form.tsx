@@ -44,6 +44,8 @@ export function Form({ schema, initialValues, steps, onSubmit }: Props) {
       result.set(field.name, value)
     }
     setErrors(nextErrors)
+    const firstInvalid = currentFields.find(field => nextErrors.has(field.name))
+    if (firstInvalid) document.getElementById(`${id}-${schema.fields.indexOf(firstInvalid)}`)?.focus()
     if (nextErrors.size === 0) {
       if (step < groups.length - 1) setStep(step + 1)
       else onSubmit(Object.fromEntries(result))
@@ -51,6 +53,7 @@ export function Form({ schema, initialValues, steps, onSubmit }: Props) {
   }
 
   return <form onSubmit={submit} noValidate>
+    {groups.length > 1 && <p role="status" aria-live="polite">Étape {step + 1} sur {groups.length}</p>}
     {currentFields.map(field => {
       const index = schema.fields.indexOf(field)
       const inputId = `${id}-${index}`
