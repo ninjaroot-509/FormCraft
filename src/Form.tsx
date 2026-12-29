@@ -12,7 +12,7 @@ function fieldError(field: FormSchema['fields'][number], value: string): string 
   if (field.maxLength !== undefined && value.length > field.maxLength) return `Maximum : ${field.maxLength} caractères.`
 }
 
-type Props = { schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; validateAsync?: (values: Record<string, string>) => Promise<Record<string, string>>; onSubmit: (values: Record<string, string>) => void }
+type Props = { schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; validateAsync?: (values: Record<string, string>, signal: AbortSignal) => Promise<Record<string, string>>; onSubmit: (values: Record<string, string>) => void }
 
 export function Form({ schema, initialValues, steps, validateAsync, onSubmit }: Props) {
   const groups = steps ?? schema.steps ?? [schema.fields.map(field => field.name)]
@@ -25,8 +25,9 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit }: 
   const [asyncFailure, setAsyncFailure] = useState(false)
   const request = useRef(0)
   const busy = useRef(false)
-  useEffect(() => () => { request.current++; busy.current = false }, [])
-  function invalidate() { request.current++; busy.current = false; setPending(false); setAsyncFailure(false) }
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => () => { request.current++; controller.current?.abort(); controller.current = null; busy.current = false }, [])
+  function invalidate() { request.current++; controller.current?.abort(); controller.current = null; busy.current = false; setPending(false); setAsyncFailure(false) }
   const id = useId()
   const [values, setValues] = useState<Map<string, string>>(() => new Map(Object.entries(initialValues ?? {})))
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
@@ -56,12 +57,14 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit }: 
     if (firstInvalid) document.getElementById(`${id}-${schema.fields.indexOf(firstInvalid)}`)?.focus()
     if (nextErrors.size === 0 && validateAsync) {
       const token = ++request.current
+      const active = new AbortController()
+      controller.current = active
       busy.current = true
       setPending(true)
       setAsyncFailure(false)
       try {
         const currentValues = Object.fromEntries(currentFields.map(field => [field.name, values.get(field.name) ?? '']))
-        const asyncErrors = await validateAsync(currentValues)
+        const asyncErrors = await validateAsync(currentValues, active.signal)
         if (token !== request.current) return
         for (const field of currentFields) {
           if (Object.hasOwn(asyncErrors, field.name) && asyncErrors[field.name]) nextErrors.set(field.name, asyncErrors[field.name])
@@ -74,7 +77,7 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit }: 
         setAsyncFailure(true)
         return
       } finally {
-        if (token === request.current) { busy.current = false; setPending(false) }
+        if (token === request.current) { controller.current = null; busy.current = false; setPending(false) }
       }
     }
     if (nextErrors.size === 0) {
