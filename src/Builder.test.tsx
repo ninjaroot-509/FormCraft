@@ -106,6 +106,7 @@ test('removes an unreferenced field and round-trips the updated wizard', async (
   expect(screen.getByRole('textbox', { name: 'Last' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Supprimer extra' }))
   expect(screen.queryByRole('group', { name: 'extra' })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Nom du nouveau champ')).toHaveFocus()
   expect(screen.getByRole('textbox', { name: 'First' })).toBeInTheDocument()
   expect(screen.queryByRole('textbox', { name: 'Extra' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))

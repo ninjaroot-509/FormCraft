@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Form, type FormSchema } from './Form'
 import { exportFormSchema, parseFormSchema } from './schema'
 
@@ -16,6 +16,11 @@ export function Builder({ initialSchema }: Props) {
   const [removeError, setRemoveError] = useState('')
   const [moveStatus, setMoveStatus] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
+  const newNameInput = useRef<HTMLInputElement>(null)
+  const focusAfterRemoval = useRef(false)
+  useLayoutEffect(() => {
+    if (focusAfterRemoval.current) { focusAfterRemoval.current = false; newNameInput.current?.focus() }
+  }, [schema])
 
   function update(index: number, change: Partial<FormSchema['fields'][number]>) {
     setSchema(previous => ({ ...previous, fields: previous.fields.map((field, i) => i === index ? { ...field, ...change } : field) }))
@@ -48,6 +53,7 @@ export function Builder({ initialSchema }: Props) {
     const next = { ...schema, fields, ...(steps ? { steps } : {}) }
     try {
       exportFormSchema(next)
+      focusAfterRemoval.current = true
       setSchema(next); setRemoveError(''); setError(''); setExported(''); setSubmitted(false)
       setPreviewVersion(previous => previous + 1)
     } catch { setRemoveError('Suppression impossible : le formulaire ou une étape doit conserver au moins un champ valide.') }
@@ -107,7 +113,7 @@ export function Builder({ initialSchema }: Props) {
     {removeError && <p role="alert">{removeError}</p>}
     <fieldset>
       <legend>Ajouter un champ texte</legend>
-      <label>Nom du nouveau champ <input value={newName} onChange={event => setNewName(event.target.value)} /></label>
+      <label>Nom du nouveau champ <input ref={newNameInput} value={newName} onChange={event => setNewName(event.target.value)} /></label>
       <label>Libellé du nouveau champ <input value={newLabel} onChange={event => setNewLabel(event.target.value)} /></label>
       {schema.steps && <label>Étape <select value={newStep} onChange={event => setNewStep(Number(event.target.value))}>
         {schema.steps.map((_, index) => <option key={index} value={index}>Étape {index + 1}</option>)}
