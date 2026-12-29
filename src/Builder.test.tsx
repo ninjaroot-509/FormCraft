@@ -227,3 +227,51 @@ test.each(['detail', 'bad name'])('rejects invalid or duplicate rename %s withou
   expect(imported.steps).toEqual([['choice'], ['detail']])
   expect(imported.fields[1].showWhen?.field).toBe('choice')
 })
+
+test('creates a nonempty step with a field and preserves conditions in preview and JSON', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [
+    { name: 'choice', label: 'Choice' },
+    { name: 'detail', label: 'Detail', showWhen: { field: 'choice', equals: 'yes' } },
+  ] }} />)
+  await user.type(screen.getByLabelText('Nom du nouveau champ'), 'last')
+  await user.type(screen.getByLabelText('Libellé du nouveau champ'), 'Last')
+  await user.selectOptions(screen.getByLabelText('Étape'), '-1')
+  const add = screen.getByRole('button', { name: 'Ajouter le champ' })
+  add.focus(); await user.keyboard('{Enter}')
+  expect(screen.getByRole('group', { name: 'last' })).toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'yes')
+  expect(screen.getByRole('textbox', { name: 'Detail' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.getByRole('textbox', { name: 'Last' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.steps).toEqual([['choice', 'detail'], ['last']])
+  expect(imported.fields[1].showWhen).toEqual({ field: 'choice', equals: 'yes' })
+})
+
+test('rejects an invalid first field without creating an empty step', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [{ name: 'first', label: 'First' }], steps: [['first']] }} />)
+  await user.type(screen.getByLabelText('Nom du nouveau champ'), 'first')
+  await user.type(screen.getByLabelText('Libellé du nouveau champ'), 'Duplicate')
+  await user.selectOptions(screen.getByLabelText('Étape'), '-1')
+  await user.click(screen.getByRole('button', { name: 'Ajouter le champ' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.steps).toEqual([['first']])
+  expect(imported.fields).toHaveLength(1)
+})
+
+test('appends a new step to an existing wizard', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [{ name: 'first', label: 'First' }, { name: 'second', label: 'Second' }], steps: [['first'], ['second']] }} />)
+  await user.type(screen.getByLabelText('Nom du nouveau champ'), 'third')
+  await user.type(screen.getByLabelText('Libellé du nouveau champ'), 'Third')
+  await user.selectOptions(screen.getByLabelText('Étape'), '-1')
+  await user.click(screen.getByRole('button', { name: 'Ajouter le champ' }))
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.steps).toEqual([['first'], ['second'], ['third']])
+})

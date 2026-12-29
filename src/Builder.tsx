@@ -35,15 +35,16 @@ export function Builder({ initialSchema }: Props) {
   }
 
   function addField() {
-    const steps = schema.steps?.map(group => [...group])
-    const index = steps ? steps.slice(0, newStep + 1).reduce((total, group) => total + group.length, 0) : schema.fields.length
+    const steps = newStep === -1 ? [...(schema.steps?.map(group => [...group]) ?? [schema.fields.map(field => field.name)]), []] : schema.steps?.map(group => [...group])
+    const destination = newStep === -1 ? (steps?.length ?? 1) - 1 : newStep
+    const index = steps ? steps.slice(0, destination + 1).reduce((total, group) => total + group.length, 0) : schema.fields.length
     const fields = [...schema.fields]
     fields.splice(index, 0, { name: newName, label: newLabel, type: 'text' })
-    if (steps) steps[newStep].push(newName)
+    if (steps) steps[destination].push(newName)
     const next = { ...schema, fields, ...(steps ? { steps } : {}) }
     try {
       exportFormSchema(next)
-      setSchema(next); setNewName(''); setNewLabel(''); setAddError(''); setError(''); setExported(''); setSubmitted(false)
+      setSchema(next); setNewName(''); setNewLabel(''); setNewStep(0); setAddError(''); setError(''); setExported(''); setSubmitted(false); setPreviewVersion(previous => previous + 1)
     } catch { setAddError('Nom ou libellé invalide, nom déjà utilisé ou schéma invalide.') }
   }
 
@@ -144,9 +145,10 @@ export function Builder({ initialSchema }: Props) {
       <legend>Ajouter un champ texte</legend>
       <label>Nom du nouveau champ <input ref={newNameInput} value={newName} onChange={event => setNewName(event.target.value)} /></label>
       <label>Libellé du nouveau champ <input value={newLabel} onChange={event => setNewLabel(event.target.value)} /></label>
-      {schema.steps && <label>Étape <select value={newStep} onChange={event => setNewStep(Number(event.target.value))}>
-        {schema.steps.map((_, index) => <option key={index} value={index}>Étape {index + 1}</option>)}
-      </select></label>}
+      <label>Étape <select value={newStep} onChange={event => setNewStep(Number(event.target.value))}>
+        {(schema.steps ?? [schema.fields.map(field => field.name)]).map((_, index) => <option key={index} value={index}>Étape {index + 1}</option>)}
+        <option value={-1}>Nouvelle étape</option>
+      </select></label>
       <button type="button" onClick={addField}>Ajouter le champ</button>
       {addError && <p role="alert">{addError}</p>}
     </fieldset>
