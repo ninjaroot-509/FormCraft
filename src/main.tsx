@@ -1,10 +1,7 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Form, type FormSchema } from './Form'
+import { Builder } from './Builder'
+import type { FormSchema } from './Form'
 
 const schema: FormSchema = { fields: [{ name: 'name', label: 'Nom', required: true }] }
-function App() {
-  const [name, setName] = useState('')
-  return <main><h1>FormCraft</h1><Form schema={schema} onSubmit={values => setName(values.name)} />{name && <p>Bonjour, {name} !</p>}</main>
-}
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><main><h1>FormCraft</h1><Builder initialSchema={schema} /></main></StrictMode>)
