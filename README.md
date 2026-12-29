@@ -48,3 +48,5 @@ npm run build
 ### Formulaire par étapes
 
 La propriété facultative `steps` du schéma, ou la prop `steps` prioritaire, regroupe les noms des champs en tableaux non vides, dans l’ordre du schéma : `steps={[["nom"], ["detail"]]}`. Chaque champ doit figurer exactement une fois. Les étapes du schéma sont validées et conservées lors de l’export et de l’import JSON. Le bouton Suivant valide les champs visibles de l’étape ; Précédent conserve les réponses. À la dernière étape, seuls les champs visibles sont soumis. Pour changer de schéma ou d’étapes, remonter le formulaire avec une nouvelle clé.
+
+La prop facultative `validateAsync(values)` retourne une promesse contenant les messages d’erreur par nom de champ (ou un objet vide). Elle reçoit uniquement les champs visibles de l’étape courante après validation locale. La navigation avant et la soumission attendent sa réponse ; modifier une valeur ou revenir invalide la réponse en cours. Une promesse rejetée affiche une erreur et permet de réessayer. Le callback est fourni par l’application et ne fait pas partie du JSON.

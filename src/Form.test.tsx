@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Form } from './Form'
@@ -225,4 +225,76 @@ test('announces wizard steps and focuses the first visible invalid field with ke
   expect(screen.getByRole('textbox', { name: /second/i })).toHaveFocus()
   await user.click(screen.getByRole('button', { name: 'Précédent' }))
   expect(screen.getByRole('status')).toHaveTextContent('Étape 1 sur 2')
+})
+
+test('async validation blocks duplicate submission and ignores stale responses after edits', async () => {
+  const user = userEvent.setup()
+  let resolve!: (errors: Record<string, string>) => void
+  const validateAsync = vi.fn(() => new Promise<Record<string, string>>(done => { resolve = done }))
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [{ name: 'name', label: 'Name' }] }} validateAsync={validateAsync} onSubmit={onSubmit} />)
+  const input = screen.getByRole('textbox', { name: 'Name' })
+  await user.type(input, 'old')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled()
+  expect(validateAsync).toHaveBeenCalledTimes(1)
+  await user.type(input, ' new')
+  resolve({ name: 'obsolete' })
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(screen.queryByText('obsolete')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  resolve({})
+  await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'old new' }))
+})
+
+test('async validation reports errors and rejected promises without submitting', async () => {
+  const user = userEvent.setup()
+  const validateAsync = vi.fn().mockResolvedValueOnce({ name: 'Indisponible' }).mockRejectedValueOnce(new Error('offline'))
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [{ name: 'name', label: 'Name' }] }} validateAsync={validateAsync} onSubmit={onSubmit} />)
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(await screen.findByText('Indisponible')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(await screen.findByText(/validation a échoué/i)).toBeInTheDocument()
+  expect(onSubmit).not.toHaveBeenCalled()
+})
+
+test('async validation ignores hidden fields and a response invalidated by going back', async () => {
+  const user = userEvent.setup()
+  let resolve!: (errors: Record<string, string>) => void
+  const validateAsync = vi.fn().mockResolvedValueOnce({}).mockImplementationOnce(() => new Promise<Record<string, string>>(done => { resolve = done }))
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [
+    { name: 'choice', label: 'Choice' },
+    { name: 'hidden', label: 'Hidden', showWhen: { field: 'choice', equals: 'yes' } },
+    { name: 'last', label: 'Last' },
+  ], steps: [['choice'], ['hidden', 'last']] }} validateAsync={validateAsync} onSubmit={onSubmit} />)
+  await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'no')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  await screen.findByRole('textbox', { name: 'Last' })
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(validateAsync).toHaveBeenLastCalledWith({ last: '' })
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  resolve({ last: 'obsolete' })
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(screen.queryByText('obsolete')).not.toBeInTheDocument()
+})
+
+
+test('an older async result cannot override a newer validation', async () => {
+  const user = userEvent.setup()
+  const requests: Array<(errors: Record<string, string>) => void> = []
+  const validateAsync = vi.fn(() => new Promise<Record<string, string>>(resolve => requests.push(resolve)))
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [{ name: 'name', label: 'Name' }] }} validateAsync={validateAsync} onSubmit={onSubmit} />)
+  const input = screen.getByRole('textbox', { name: 'Name' })
+  await user.type(input, 'old')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  await user.type(input, ' new')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  await act(async () => { requests[1]({}); await Promise.resolve() })
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  await act(async () => { requests[0]({ name: 'stale' }); await Promise.resolve() })
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('stale')).not.toBeInTheDocument()
 })
