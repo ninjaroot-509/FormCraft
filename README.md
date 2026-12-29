@@ -54,3 +54,5 @@ La prop facultative `validateAsync(values, signal)` retourne une promesse conten
 ### Constructeur minimal
 
 L’application propose un éditeur des libellés et du caractère requis des champs existants, un aperçu utilisant `Form` et un export JSON validé. Les noms, conditions et étapes du schéma sont conservés ; les brouillons invalides ne peuvent pas être exportés. Le composant `Builder` reçoit son schéma initial par `initialSchema`.
+
+Le constructeur ajoute également des champs texte avec un nom unique valide et un libellé. Pour un schéma à étapes, choisir l’étape : le champ est inséré à sa fin sans modifier les références existantes.
