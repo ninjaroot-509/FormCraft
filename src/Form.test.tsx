@@ -273,7 +273,7 @@ test('async validation ignores hidden fields and a response invalidated by going
   await user.click(screen.getByRole('button', { name: 'Suivant' }))
   await screen.findByRole('textbox', { name: 'Last' })
   await user.click(screen.getByRole('button', { name: 'Envoyer' }))
-  expect(validateAsync).toHaveBeenLastCalledWith({ last: '' })
+  expect(validateAsync).toHaveBeenLastCalledWith({ last: '' }, expect.any(AbortSignal))
   await user.click(screen.getByRole('button', { name: 'Précédent' }))
   resolve({ last: 'obsolete' })
   expect(onSubmit).not.toHaveBeenCalled()
@@ -297,4 +297,33 @@ test('an older async result cannot override a newer validation', async () => {
   await act(async () => { requests[0]({ name: 'stale' }); await Promise.resolve() })
   expect(onSubmit).toHaveBeenCalledTimes(1)
   expect(screen.queryByText('stale')).not.toBeInTheDocument()
+})
+
+
+test('aborts obsolete validations on edit, back navigation, and unmount', async () => {
+  const user = userEvent.setup()
+  const signals: AbortSignal[] = []
+  const validateAsync = vi.fn((_values: Record<string, string>, signal: AbortSignal) => {
+    signals.push(signal)
+    if (signals.length === 1) return Promise.resolve({})
+    return new Promise<Record<string, string>>(() => {})
+  })
+  const onSubmit = vi.fn()
+  const { unmount } = render(<Form schema={{ fields: [
+    { name: 'first', label: 'First' }, { name: 'second', label: 'Second' },
+  ], steps: [['first'], ['second']] }} validateAsync={validateAsync} onSubmit={onSubmit} />)
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  await screen.findByRole('textbox', { name: 'Second' })
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(signals[1].aborted).toBe(false)
+  await user.type(screen.getByRole('textbox', { name: 'Second' }), 'a')
+  expect(signals[1].aborted).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  expect(signals[2].aborted).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(signals[3].aborted).toBe(false)
+  unmount()
+  expect(signals[3].aborted).toBe(true)
+  expect(onSubmit).not.toHaveBeenCalled()
 })
