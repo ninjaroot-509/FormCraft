@@ -11,9 +11,15 @@ function fieldError(field: FormSchema['fields'][number], value: string): string 
   if (field.maxLength !== undefined && value.length > field.maxLength) return `Maximum : ${field.maxLength} caractères.`
 }
 
-type Props = { schema: FormSchema; initialValues?: Record<string, string>; onSubmit: (values: Record<string, string>) => void }
+type Props = { schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; onSubmit: (values: Record<string, string>) => void }
 
-export function Form({ schema, initialValues, onSubmit }: Props) {
+export function Form({ schema, initialValues, steps, onSubmit }: Props) {
+  const groups = steps ?? [schema.fields.map(field => field.name)]
+  const names = groups.flat()
+  if (!groups.length || groups.some(group => !group.length) || names.length !== schema.fields.length || new Set(names).size !== names.length || schema.fields.some((field, index) => names[index] !== field.name)) {
+    throw new Error("Steps must contain every field exactly once in schema order")
+  }
+  const [step, setStep] = useState(0)
   const id = useId()
   const [values, setValues] = useState<Map<string, string>>(() => new Map(Object.entries(initialValues ?? {})))
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
@@ -25,22 +31,27 @@ export function Form({ schema, initialValues, onSubmit }: Props) {
     return visible
   })
 
+  const currentFields = visibleFields.filter(field => groups[step].includes(field.name))
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const nextErrors = new Map<string, string>()
     const result = new Map<string, string>()
-    for (const field of visibleFields) {
+    for (const field of step === groups.length - 1 ? visibleFields : currentFields) {
       const value = values.get(field.name) ?? ''
       const error = fieldError(field, value)
       if (error) nextErrors.set(field.name, error)
       result.set(field.name, value)
     }
     setErrors(nextErrors)
-    if (nextErrors.size === 0) onSubmit(Object.fromEntries(result))
+    if (nextErrors.size === 0) {
+      if (step < groups.length - 1) setStep(step + 1)
+      else onSubmit(Object.fromEntries(result))
+    }
   }
 
   return <form onSubmit={submit} noValidate>
-    {visibleFields.map(field => {
+    {currentFields.map(field => {
       const index = schema.fields.indexOf(field)
       const inputId = `${id}-${index}`
       const errorId = `${inputId}-error`
@@ -70,6 +81,7 @@ export function Form({ schema, initialValues, onSubmit }: Props) {
         {errors.has(field.name) && <p id={errorId} role="alert">{errors.get(field.name)}</p>}
       </div>
     })}
-    <button type="submit">Envoyer</button>
+    {step > 0 && <button type="button" onClick={() => { setErrors(new Map()); setStep(step - 1) }}>Précédent</button>}
+    <button type="submit">{step < groups.length - 1 ? "Suivant" : "Envoyer"}</button>
   </form>
 }
