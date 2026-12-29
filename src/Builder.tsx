@@ -13,6 +13,8 @@ export function Builder({ initialSchema }: Props) {
   const [newLabel, setNewLabel] = useState('')
   const [newStep, setNewStep] = useState(0)
   const [addError, setAddError] = useState('')
+  const [removeError, setRemoveError] = useState('')
+  const [previewVersion, setPreviewVersion] = useState(0)
 
   function update(index: number, change: Partial<FormSchema['fields'][number]>) {
     setSchema(previous => ({ ...previous, fields: previous.fields.map((field, i) => i === index ? { ...field, ...change } : field) }))
@@ -34,6 +36,22 @@ export function Builder({ initialSchema }: Props) {
     } catch { setAddError('Nom ou libellé invalide, nom déjà utilisé ou schéma invalide.') }
   }
 
+  function removeField(name: string) {
+    const dependents = schema.fields.filter(field => field.showWhen?.field === name)
+    if (dependents.length) {
+      setRemoveError(`Impossible de supprimer ${name} : utilisé par ${dependents.map(field => field.name).join(', ')}.`)
+      return
+    }
+    const fields = schema.fields.filter(field => field.name !== name)
+    const steps = schema.steps?.map(group => group.filter(item => item !== name))
+    const next = { ...schema, fields, ...(steps ? { steps } : {}) }
+    try {
+      exportFormSchema(next)
+      setSchema(next); setRemoveError(''); setError(''); setExported(''); setSubmitted(false)
+      setPreviewVersion(previous => previous + 1)
+    } catch { setRemoveError('Suppression impossible : le formulaire ou une étape doit conserver au moins un champ valide.') }
+  }
+
   let validSchema: FormSchema | undefined
   try { validSchema = parseFormSchema(exportFormSchema(schema)) } catch { /* Draft can be incomplete while editing. */ }
 
@@ -48,7 +66,9 @@ export function Builder({ initialSchema }: Props) {
       <legend>{field.name}</legend>
       <label>Libellé <input value={field.label} onChange={event => update(index, { label: event.target.value })} /></label>
       <label><input type="checkbox" checked={field.required ?? false} onChange={event => update(index, { required: event.target.checked })} /> Champ requis</label>
+      <button type="button" onClick={() => removeField(field.name)}>Supprimer {field.name}</button>
     </fieldset>)}
+    {removeError && <p role="alert">{removeError}</p>}
     <fieldset>
       <legend>Ajouter un champ texte</legend>
       <label>Nom du nouveau champ <input value={newName} onChange={event => setNewName(event.target.value)} /></label>
@@ -63,7 +83,7 @@ export function Builder({ initialSchema }: Props) {
     {error && <p role="alert">{error}</p>}
     {exported && <label>Schéma JSON <textarea readOnly value={exported} /></label>}
     <h2>Aperçu</h2>
-    {validSchema ? <Form schema={validSchema} onSubmit={() => setSubmitted(true)} /> : <p>Complétez les champs pour afficher l’aperçu.</p>}
+    {validSchema ? <Form key={previewVersion} schema={validSchema} onSubmit={() => setSubmitted(true)} /> : <p>Complétez les champs pour afficher l’aperçu.</p>}
     {submitted && <p>Formulaire soumis dans l’aperçu.</p>}
   </section>
 }

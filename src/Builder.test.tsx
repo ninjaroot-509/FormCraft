@@ -82,3 +82,47 @@ test('adds and round-trips a text field without explicit steps', async () => {
   expect(imported.fields[1]).toEqual({ name: 'email', label: 'Email', type: 'text' })
   expect(imported.steps).toBeUndefined()
 })
+
+test('blocks deletion of a condition source and preserves preview and export', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [
+    { name: 'choice', label: 'Choice' },
+    { name: 'detail', label: 'Detail', showWhen: { field: 'choice', equals: 'yes' } },
+  ] }} />)
+  await user.click(screen.getByRole('button', { name: 'Supprimer choice' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('detail')
+  await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'yes')
+  expect(screen.getByRole('textbox', { name: 'Detail' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  expect(parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value).fields).toHaveLength(2)
+})
+
+test('removes an unreferenced field and round-trips the updated wizard', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [
+    { name: 'first', label: 'First' }, { name: 'extra', label: 'Extra' }, { name: 'last', label: 'Last' },
+  ], steps: [['first', 'extra'], ['last']] }} />)
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.getByRole('textbox', { name: 'Last' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Supprimer extra' }))
+  expect(screen.queryByRole('group', { name: 'extra' })).not.toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: 'First' })).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Extra' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.steps).toEqual([['first'], ['last']])
+  expect(imported.fields.map(field => field.name)).toEqual(['first', 'last'])
+})
+
+test('blocks deletion of the last field in a step or form', async () => {
+  const user = userEvent.setup()
+  const { unmount } = render(<Builder initialSchema={{ fields: [{ name: 'first', label: 'First' }, { name: 'last', label: 'Last' }], steps: [['first'], ['last']] }} />)
+  await user.click(screen.getByRole('button', { name: 'Supprimer last' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'last' })).toBeInTheDocument()
+  unmount()
+  render(<Builder initialSchema={{ fields: [{ name: 'only', label: 'Only' }] }} />)
+  await user.click(screen.getByRole('button', { name: 'Supprimer only' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'only' })).toBeInTheDocument()
+})
