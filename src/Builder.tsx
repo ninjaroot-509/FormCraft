@@ -15,11 +15,16 @@ export function Builder({ initialSchema }: Props) {
   const [addError, setAddError] = useState('')
   const [removeError, setRemoveError] = useState('')
   const [moveStatus, setMoveStatus] = useState('')
+  const [renameDrafts, setRenameDrafts] = useState<Map<string, string>>(() => new Map())
+  const [renameError, setRenameError] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
   const newNameInput = useRef<HTMLInputElement>(null)
   const focusAfterRemoval = useRef(false)
+  const renameInputs = useRef(new Map<string, HTMLInputElement>())
+  const focusAfterRename = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (focusAfterRemoval.current) { focusAfterRemoval.current = false; newNameInput.current?.focus() }
+    if (focusAfterRename.current !== null) { renameInputs.current.get(focusAfterRename.current)?.focus(); focusAfterRename.current = null }
   }, [schema])
 
   function update(index: number, change: Partial<FormSchema['fields'][number]>) {
@@ -42,6 +47,23 @@ export function Builder({ initialSchema }: Props) {
     } catch { setAddError('Nom ou libellé invalide, nom déjà utilisé ou schéma invalide.') }
   }
 
+  function renameField(oldName: string) {
+    const newName = renameDrafts.get(oldName) ?? oldName
+    const fields = schema.fields.map(field => ({
+      ...field,
+      name: field.name === oldName ? newName : field.name,
+      ...(field.showWhen ? { showWhen: { ...field.showWhen, field: field.showWhen.field === oldName ? newName : field.showWhen.field } } : {}),
+    }))
+    const steps = schema.steps?.map(step => step.map(name => name === oldName ? newName : name))
+    const next = { ...schema, fields, ...(steps ? { steps } : {}) }
+    try {
+      exportFormSchema(next)
+      focusAfterRename.current = newName
+      setSchema(next); setRenameDrafts(previous => { const drafts = new Map(previous); drafts.delete(oldName); return drafts })
+      setRenameError(''); setError(''); setExported(''); setSubmitted(false); setPreviewVersion(previous => previous + 1)
+    } catch { setRenameError(`Impossible de renommer ${oldName} : nom invalide, déjà utilisé ou schéma invalide.`) }
+  }
+
   function removeField(name: string) {
     const dependents = schema.fields.filter(field => field.showWhen?.field === name)
     if (dependents.length) {
@@ -54,6 +76,7 @@ export function Builder({ initialSchema }: Props) {
     try {
       exportFormSchema(next)
       focusAfterRemoval.current = true
+      setRenameDrafts(previous => { const drafts = new Map(previous); drafts.delete(name); return drafts })
       setSchema(next); setRemoveError(''); setError(''); setExported(''); setSubmitted(false)
       setPreviewVersion(previous => previous + 1)
     } catch { setRemoveError('Suppression impossible : le formulaire ou une étape doit conserver au moins un champ valide.') }
@@ -91,6 +114,11 @@ export function Builder({ initialSchema }: Props) {
     <h2>Modifier les champs</h2>
     {schema.fields.map((field, index) => <fieldset key={field.name}>
       <legend>{field.name}</legend>
+      <label>Nouveau nom <input ref={element => { if (element) renameInputs.current.set(field.name, element); else renameInputs.current.delete(field.name) }} value={renameDrafts.get(field.name) ?? field.name} onChange={event => {
+        const value = event.target.value
+        setRenameDrafts(previous => new Map(previous).set(field.name, value))
+      }} /></label>
+      <button type="button" onClick={() => renameField(field.name)}>Renommer {field.name}</button>
       <label>Libellé <input value={field.label} onChange={event => update(index, { label: event.target.value })} /></label>
       <label><input type="checkbox" checked={field.required ?? false} onChange={event => update(index, { required: event.target.checked })} /> Champ requis</label>
       <label>Afficher si <select value={field.showWhen?.field ?? ''} onChange={event => {
@@ -110,6 +138,7 @@ export function Builder({ initialSchema }: Props) {
       <button type="button" onClick={() => removeField(field.name)}>Supprimer {field.name}</button>
     </fieldset>)}
     <p role="status" aria-label="Déplacement des champs" aria-live="polite">{moveStatus}</p>
+    {renameError && <p role="alert">{renameError}</p>}
     {removeError && <p role="alert">{removeError}</p>}
     <fieldset>
       <legend>Ajouter un champ texte</legend>

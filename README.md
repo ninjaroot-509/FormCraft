@@ -62,3 +62,5 @@ La suppression est refusée lorsqu’un champ est référencé par `showWhen`, o
 Les boutons Monter et Descendre sont accessibles au clavier et déplacent un champ dans son étape. Les déplacements qui traversent une étape ou invalident une condition sont refusés ; un message annonce le résultat et l’aperçu est réinitialisé après déplacement.
 
 Chaque champ peut être affiché selon la valeur exacte d’un champ précédent via « Afficher si » et « Valeur attendue ». Choisir « Toujours afficher » retire la condition. Modifier une condition réinitialise l’aperçu.
+
+Pour renommer un champ, saisir un nouveau nom et utiliser Renommer. Les références de conditions et d’étapes sont mises à jour ensemble après validation ; un nom invalide ou déjà utilisé est refusé sans modifier le schéma. L’aperçu est réinitialisé après renommage.
