@@ -199,6 +199,7 @@ test('renames a field atomically across steps and conditions, preview and JSON',
   await user.clear(name); await user.type(name, 'answer')
   await user.click(within(editor).getByRole('button', { name: 'Renommer choice' }))
   expect(screen.getByRole('group', { name: 'answer' })).toBeInTheDocument()
+  expect(within(screen.getByRole('group', { name: 'answer' })).getByLabelText('Nouveau nom')).toHaveFocus()
   await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'yes')
   await user.click(screen.getByRole('button', { name: 'Suivant' }))
   expect(screen.getByRole('textbox', { name: 'Detail' })).toBeInTheDocument()

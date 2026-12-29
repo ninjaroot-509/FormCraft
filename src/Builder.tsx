@@ -20,8 +20,11 @@ export function Builder({ initialSchema }: Props) {
   const [previewVersion, setPreviewVersion] = useState(0)
   const newNameInput = useRef<HTMLInputElement>(null)
   const focusAfterRemoval = useRef(false)
+  const renameInputs = useRef(new Map<string, HTMLInputElement>())
+  const focusAfterRename = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (focusAfterRemoval.current) { focusAfterRemoval.current = false; newNameInput.current?.focus() }
+    if (focusAfterRename.current !== null) { renameInputs.current.get(focusAfterRename.current)?.focus(); focusAfterRename.current = null }
   }, [schema])
 
   function update(index: number, change: Partial<FormSchema['fields'][number]>) {
@@ -55,6 +58,7 @@ export function Builder({ initialSchema }: Props) {
     const next = { ...schema, fields, ...(steps ? { steps } : {}) }
     try {
       exportFormSchema(next)
+      focusAfterRename.current = newName
       setSchema(next); setRenameDrafts(previous => { const drafts = new Map(previous); drafts.delete(oldName); return drafts })
       setRenameError(''); setError(''); setExported(''); setSubmitted(false); setPreviewVersion(previous => previous + 1)
     } catch { setRenameError(`Impossible de renommer ${oldName} : nom invalide, déjà utilisé ou schéma invalide.`) }
@@ -110,7 +114,7 @@ export function Builder({ initialSchema }: Props) {
     <h2>Modifier les champs</h2>
     {schema.fields.map((field, index) => <fieldset key={field.name}>
       <legend>{field.name}</legend>
-      <label>Nouveau nom <input value={renameDrafts.get(field.name) ?? field.name} onChange={event => {
+      <label>Nouveau nom <input ref={element => { if (element) renameInputs.current.set(field.name, element); else renameInputs.current.delete(field.name) }} value={renameDrafts.get(field.name) ?? field.name} onChange={event => {
         const value = event.target.value
         setRenameDrafts(previous => new Map(previous).set(field.name, value))
       }} /></label>
