@@ -138,3 +138,32 @@ test('initial values drive conditions and validation without submitting unknown 
   await user.click(screen.getByRole('button', { name: /envoyer/i }))
   expect(onSubmit).toHaveBeenCalledWith({ choice: 'yes', detail: 'abc' })
 })
+
+test('wizard validates each step, retains answers and respects conditions', async () => {
+  const user = userEvent.setup()
+  const submit = vi.fn()
+  render(<Form schema={{ fields: [
+    { name: 'choice', label: 'Choice', required: true },
+    { name: 'detail', label: 'Detail', required: true, showWhen: { field: 'choice', equals: 'yes' } },
+  ] }} steps={[["choice"], ["detail"]]} onSubmit={submit} />)
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: /choice/i }), 'yes')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: /detail/i }), 'saved')
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  expect(screen.getByRole('textbox', { name: /choice/i })).toHaveValue('yes')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.getByRole('textbox', { name: /detail/i })).toHaveValue('saved')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(submit).toHaveBeenCalledWith({ choice: 'yes', detail: 'saved' })
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  await user.clear(screen.getByRole('textbox', { name: /choice/i }))
+  await user.type(screen.getByRole('textbox', { name: /choice/i }), 'no')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.queryByRole('textbox', { name: /detail/i })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(submit).toHaveBeenLastCalledWith({ choice: 'no' })
+})

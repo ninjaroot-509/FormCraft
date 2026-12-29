@@ -44,3 +44,7 @@ node --test setup.test.mjs
 npm test
 npm run build
 ```
+
+### Formulaire par étapes
+
+La prop facultative `steps` regroupe les noms des champs en tableaux non vides, dans l’ordre du schéma : `steps={[["nom"], ["detail"]]}`. Chaque champ doit figurer exactement une fois. Le bouton Suivant valide les champs visibles de l’étape ; Précédent conserve les réponses. À la dernière étape, seuls les champs visibles sont soumis. Pour changer de schéma ou d’étapes, remonter le formulaire avec une nouvelle clé.
