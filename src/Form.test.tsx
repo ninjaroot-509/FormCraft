@@ -167,3 +167,38 @@ test('wizard validates each step, retains answers and respects conditions', asyn
   await user.click(screen.getByRole('button', { name: 'Envoyer' }))
   expect(submit).toHaveBeenLastCalledWith({ choice: 'no' })
 })
+
+test('navigates an entirely hidden intermediate step and updates it after going back', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [
+    { name: 'choice', label: 'Choice', required: true },
+    { name: 'detail', label: 'Detail', required: true, showWhen: { field: 'choice', equals: 'yes' } },
+    { name: 'last', label: 'Last' },
+  ] }} steps={[[ 'choice' ], [ 'detail' ], [ 'last' ]]} onSubmit={onSubmit} />)
+  await user.type(screen.getByRole('textbox', { name: 'Choice *' }), 'no')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.queryByRole('textbox', { name: /detail/i })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ choice: 'no', last: '' })
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  await user.clear(screen.getByRole('textbox', { name: 'Choice *' }))
+  await user.type(screen.getByRole('textbox', { name: 'Choice *' }), 'yes')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: /detail/i }), 'kept')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  expect(screen.getByRole('textbox', { name: /detail/i })).toHaveValue('kept')
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  await user.clear(screen.getByRole('textbox', { name: 'Choice *' }))
+  await user.type(screen.getByRole('textbox', { name: 'Choice *' }), 'no')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.queryByRole('textbox', { name: /detail/i })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ choice: 'no', last: '' })
+})
