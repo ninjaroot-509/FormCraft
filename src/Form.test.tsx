@@ -202,3 +202,27 @@ test('navigates an entirely hidden intermediate step and updates it after going 
   await user.click(screen.getByRole('button', { name: 'Envoyer' }))
   expect(onSubmit).toHaveBeenLastCalledWith({ choice: 'no', last: '' })
 })
+
+test('announces wizard steps and focuses the first visible invalid field with keyboard navigation', async () => {
+  const user = userEvent.setup()
+  render(<Form schema={{ fields: [
+    { name: 'choice', label: 'Choice', required: true },
+    { name: 'hidden', label: 'Hidden', required: true, showWhen: { field: 'choice', equals: 'yes' } },
+    { name: 'first', label: 'First', required: true },
+    { name: 'second', label: 'Second', required: true },
+  ] }} steps={[[ 'choice' ], [ 'hidden', 'first', 'second' ]]} onSubmit={vi.fn()} />)
+  expect(screen.getByRole('status')).toHaveTextContent('Étape 1 sur 2')
+  await user.tab()
+  await user.keyboard('no')
+  await user.tab()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('status')).toHaveTextContent('Étape 2 sur 2')
+  expect(screen.queryByRole('textbox', { name: /hidden/i })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(screen.getByRole('textbox', { name: /first/i })).toHaveFocus()
+  await user.keyboard('valid')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(screen.getByRole('textbox', { name: /second/i })).toHaveFocus()
+  await user.click(screen.getByRole('button', { name: 'Précédent' }))
+  expect(screen.getByRole('status')).toHaveTextContent('Étape 1 sur 2')
+})
