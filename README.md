@@ -64,3 +64,5 @@ Les boutons Monter et Descendre sont accessibles au clavier et déplacent un cha
 Chaque champ peut être affiché selon la valeur exacte d’un champ précédent via « Afficher si » et « Valeur attendue ». Choisir « Toujours afficher » retire la condition. Modifier une condition réinitialise l’aperçu.
 
 Pour renommer un champ, saisir un nouveau nom et utiliser Renommer. Les références de conditions et d’étapes sont mises à jour ensemble après validation ; un nom invalide ou déjà utilisé est refusé sans modifier le schéma. L’aperçu est réinitialisé après renommage.
+
+Dans le constructeur, choisir « Nouvelle étape » lors de l’ajout d’un champ crée cette étape avec son premier champ. Le schéma entier est validé avant toute modification, y compris ses conditions existantes.
