@@ -187,3 +187,42 @@ test('edits and removes conditions using only earlier fields with preview and ro
   imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
   expect(imported.fields[1].showWhen).toBeUndefined()
 })
+
+test('renames a field atomically across steps and conditions, preview and JSON', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [
+    { name: 'choice', label: 'Choice' },
+    { name: 'detail', label: 'Detail', showWhen: { field: 'choice', equals: 'yes' } },
+  ], steps: [['choice'], ['detail']] }} />)
+  const editor = screen.getByRole('group', { name: 'choice' })
+  const name = within(editor).getByLabelText('Nouveau nom')
+  await user.clear(name); await user.type(name, 'answer')
+  await user.click(within(editor).getByRole('button', { name: 'Renommer choice' }))
+  expect(screen.getByRole('group', { name: 'answer' })).toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'yes')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(screen.getByRole('textbox', { name: 'Detail' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.steps).toEqual([['answer'], ['detail']])
+  expect(imported.fields.map(field => field.name)).toEqual(['answer', 'detail'])
+  expect(imported.fields[1].showWhen).toEqual({ field: 'answer', equals: 'yes' })
+})
+
+test.each(['detail', 'bad name'])('rejects invalid or duplicate rename %s without changing schema', async newName => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [
+    { name: 'choice', label: 'Choice' },
+    { name: 'detail', label: 'Detail', showWhen: { field: 'choice', equals: 'yes' } },
+  ], steps: [['choice'], ['detail']] }} />)
+  const editor = screen.getByRole('group', { name: 'choice' })
+  const name = within(editor).getByLabelText('Nouveau nom')
+  await user.clear(name); await user.type(name, newName)
+  await user.click(within(editor).getByRole('button', { name: 'Renommer choice' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expect(name).toHaveValue(newName)
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.steps).toEqual([['choice'], ['detail']])
+  expect(imported.fields[1].showWhen?.field).toBe('choice')
+})
