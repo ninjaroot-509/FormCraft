@@ -99,3 +99,34 @@ test('links imported help and errors to a conditional textarea', async () => {
   await user.type(notes, 'ok')
   expect(notes).toHaveAccessibleDescription('Explain your choice.')
 })
+
+test('round-trips wizard steps and conditions and renders the imported wizard', async () => {
+  const original = { fields: [
+    { name: 'choice', label: 'Choice', required: true },
+    { name: 'detail', label: 'Detail', required: true, showWhen: { field: 'choice', equals: 'yes' } },
+  ], steps: [['choice'], ['detail']] }
+  const imported = parseFormSchema(exportFormSchema(original))
+  expect(imported).toEqual(original)
+  const onSubmit = vi.fn()
+  const user = userEvent.setup()
+  render(<Form schema={imported} onSubmit={onSubmit} />)
+  await user.type(screen.getByRole('textbox', { name: /choice/i }), 'yes')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).not.toHaveBeenCalled()
+  await user.type(screen.getByRole('textbox', { name: /detail/i }), 'answer')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenCalledWith({ choice: 'yes', detail: 'answer' })
+})
+
+test.each([{ steps: [['missing']] }, { steps: [['choice', 'choice']] }, { steps: [['detail'], ['choice']] }, { steps: [[], ['choice', 'detail']] }])('rejects invalid imported step references $steps', ({ steps }) => {
+  const fields = [{ name: 'choice', label: 'Choice' }, { name: 'detail', label: 'Detail' }]
+  expect(() => parseFormSchema(JSON.stringify({ fields, steps }))).toThrow()
+})
+
+test('rejects an imported condition referring to a later step', () => {
+  expect(() => parseFormSchema(JSON.stringify({ fields: [
+    { name: 'first', label: 'First', showWhen: { field: 'later', equals: 'yes' } },
+    { name: 'later', label: 'Later' },
+  ], steps: [['first'], ['later']] }))).toThrow()
+})
