@@ -1,4 +1,4 @@
-import { useId, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 
 export type FormSchema = {
   steps?: string[][]
@@ -12,15 +12,21 @@ function fieldError(field: FormSchema['fields'][number], value: string): string 
   if (field.maxLength !== undefined && value.length > field.maxLength) return `Maximum : ${field.maxLength} caractères.`
 }
 
-type Props = { schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; onSubmit: (values: Record<string, string>) => void }
+type Props = { schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; validateAsync?: (values: Record<string, string>) => Promise<Record<string, string>>; onSubmit: (values: Record<string, string>) => void }
 
-export function Form({ schema, initialValues, steps, onSubmit }: Props) {
+export function Form({ schema, initialValues, steps, validateAsync, onSubmit }: Props) {
   const groups = steps ?? schema.steps ?? [schema.fields.map(field => field.name)]
   const names = groups.flat()
   if (!groups.length || groups.some(group => !group.length) || names.length !== schema.fields.length || new Set(names).size !== names.length || schema.fields.some((field, index) => names[index] !== field.name)) {
     throw new Error("Steps must contain every field exactly once in schema order")
   }
   const [step, setStep] = useState(0)
+  const [pending, setPending] = useState(false)
+  const [asyncFailure, setAsyncFailure] = useState(false)
+  const request = useRef(0)
+  const busy = useRef(false)
+  useEffect(() => () => { request.current++; busy.current = false }, [])
+  function invalidate() { request.current++; busy.current = false; setPending(false); setAsyncFailure(false) }
   const id = useId()
   const [values, setValues] = useState<Map<string, string>>(() => new Map(Object.entries(initialValues ?? {})))
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
@@ -34,8 +40,9 @@ export function Form({ schema, initialValues, steps, onSubmit }: Props) {
 
   const currentFields = visibleFields.filter(field => groups[step].includes(field.name))
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy.current) return
     const nextErrors = new Map<string, string>()
     const result = new Map<string, string>()
     for (const field of step === groups.length - 1 ? visibleFields : currentFields) {
@@ -47,6 +54,29 @@ export function Form({ schema, initialValues, steps, onSubmit }: Props) {
     setErrors(nextErrors)
     const firstInvalid = currentFields.find(field => nextErrors.has(field.name))
     if (firstInvalid) document.getElementById(`${id}-${schema.fields.indexOf(firstInvalid)}`)?.focus()
+    if (nextErrors.size === 0 && validateAsync) {
+      const token = ++request.current
+      busy.current = true
+      setPending(true)
+      setAsyncFailure(false)
+      try {
+        const currentValues = Object.fromEntries(currentFields.map(field => [field.name, values.get(field.name) ?? '']))
+        const asyncErrors = await validateAsync(currentValues)
+        if (token !== request.current) return
+        for (const field of currentFields) {
+          if (Object.hasOwn(asyncErrors, field.name) && asyncErrors[field.name]) nextErrors.set(field.name, asyncErrors[field.name])
+        }
+        setErrors(new Map(nextErrors))
+        const invalid = currentFields.find(field => nextErrors.has(field.name))
+        if (invalid) document.getElementById(`${id}-${schema.fields.indexOf(invalid)}`)?.focus()
+      } catch {
+        if (token !== request.current) return
+        setAsyncFailure(true)
+        return
+      } finally {
+        if (token === request.current) { busy.current = false; setPending(false) }
+      }
+    }
     if (nextErrors.size === 0) {
       if (step < groups.length - 1) setStep(step + 1)
       else onSubmit(Object.fromEntries(result))
@@ -66,6 +96,7 @@ export function Form({ schema, initialValues, steps, onSubmit }: Props) {
         minLength: field.minLength, maxLength: field.maxLength,
         'aria-invalid': errors.has(field.name), 'aria-describedby': describedBy,
         onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+          invalidate()
           const value = event.target.value
           setValues(previous => new Map(previous).set(field.name, value))
           setErrors(previous => {
@@ -85,7 +116,8 @@ export function Form({ schema, initialValues, steps, onSubmit }: Props) {
         {errors.has(field.name) && <p id={errorId} role="alert">{errors.get(field.name)}</p>}
       </div>
     })}
-    {step > 0 && <button type="button" onClick={() => { setErrors(new Map()); setStep(step - 1) }}>Précédent</button>}
-    <button type="submit">{step < groups.length - 1 ? "Suivant" : "Envoyer"}</button>
+    {asyncFailure && <p role="alert">La validation a échoué. Veuillez réessayer.</p>}
+    {step > 0 && <button type="button" onClick={() => { invalidate(); setErrors(new Map()); setStep(step - 1) }}>Précédent</button>}
+    <button type="submit" disabled={pending}>{step < groups.length - 1 ? "Suivant" : "Envoyer"}</button>
   </form>
 }
