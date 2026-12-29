@@ -14,7 +14,10 @@ const field = z.strictObject({
 }).refine(item => item.minLength === undefined || item.maxLength === undefined || item.minLength <= item.maxLength,
   'Minimum length must not exceed maximum length')
 
-const schema = z.strictObject({ fields: z.array(field).min(1).max(100) })
+const schema = z.strictObject({ fields: z.array(field).min(1).max(100), steps: z.array(z.array(z.string()).min(1).max(100)).min(1).max(100).optional() })
+  .refine(({ fields, steps }) => !steps || (steps.flat().length === fields.length &&
+    fields.every((item, index) => steps.flat()[index] === item.name)),
+    'Steps must contain every field exactly once in schema order')
   .refine(({ fields }) => new Set(fields.map(item => item.name)).size === fields.length,
     'Field names must be unique')
   .refine(({ fields }) => fields.every((item, index) => !item.showWhen ||

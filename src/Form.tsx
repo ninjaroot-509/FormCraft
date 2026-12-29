@@ -1,6 +1,7 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react'
 
 export type FormSchema = {
+  steps?: string[][]
   fields: { name: string; label: string; description?: string; type?: 'text' | 'textarea'; required?: boolean; minLength?: number; maxLength?: number; showWhen?: { field: string; equals: string } }[]
 }
 
@@ -14,7 +15,7 @@ function fieldError(field: FormSchema['fields'][number], value: string): string 
 type Props = { schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; onSubmit: (values: Record<string, string>) => void }
 
 export function Form({ schema, initialValues, steps, onSubmit }: Props) {
-  const groups = steps ?? [schema.fields.map(field => field.name)]
+  const groups = steps ?? schema.steps ?? [schema.fields.map(field => field.name)]
   const names = groups.flat()
   if (!groups.length || groups.some(group => !group.length) || names.length !== schema.fields.length || new Set(names).size !== names.length || schema.fields.some((field, index) => names[index] !== field.name)) {
     throw new Error("Steps must contain every field exactly once in schema order")
