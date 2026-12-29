@@ -58,3 +58,5 @@ L’application propose un éditeur des libellés et du caractère requis des ch
 Le constructeur ajoute également des champs texte avec un nom unique valide et un libellé. Pour un schéma à étapes, choisir l’étape : le champ est inséré à sa fin sans modifier les références existantes.
 
 La suppression est refusée lorsqu’un champ est référencé par `showWhen`, ou si elle laisserait un formulaire ou une étape invalide. Une suppression valide réinitialise l’aperçu.
+
+Les boutons Monter et Descendre sont accessibles au clavier et déplacent un champ dans son étape. Les déplacements qui traversent une étape ou invalident une condition sont refusés ; un message annonce le résultat et l’aperçu est réinitialisé après déplacement.

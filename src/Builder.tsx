@@ -14,6 +14,7 @@ export function Builder({ initialSchema }: Props) {
   const [newStep, setNewStep] = useState(0)
   const [addError, setAddError] = useState('')
   const [removeError, setRemoveError] = useState('')
+  const [moveStatus, setMoveStatus] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
 
   function update(index: number, change: Partial<FormSchema['fields'][number]>) {
@@ -52,6 +53,26 @@ export function Builder({ initialSchema }: Props) {
     } catch { setRemoveError('Suppression impossible : le formulaire ou une étape doit conserver au moins un champ valide.') }
   }
 
+  function moveField(index: number, direction: -1 | 1) {
+    const target = index + direction
+    const field = schema.fields[index]
+    const other = schema.fields[target]
+    const group = schema.steps?.find(step => step.includes(field.name))
+    if (!other || (schema.steps && (!group || !group.includes(other.name)))) {
+      setMoveStatus(`Déplacement impossible pour ${field.name} : limite de l’étape.`)
+      return
+    }
+    const fields = [...schema.fields]
+    ;[fields[index], fields[target]] = [fields[target], fields[index]]
+    const steps = schema.steps?.map(step => step === group ? step.map(name => name === field.name ? other.name : name === other.name ? field.name : name) : [...step])
+    const next = { ...schema, fields, ...(steps ? { steps } : {}) }
+    try {
+      exportFormSchema(next)
+      setSchema(next); setMoveStatus(`${field.name} déplacé à la position ${target + 1}.`)
+      setExported(''); setError(''); setSubmitted(false); setPreviewVersion(previous => previous + 1)
+    } catch { setMoveStatus(`Déplacement impossible pour ${field.name} : ordre ou schéma invalide.`) }
+  }
+
   let validSchema: FormSchema | undefined
   try { validSchema = parseFormSchema(exportFormSchema(schema)) } catch { /* Draft can be incomplete while editing. */ }
 
@@ -66,8 +87,11 @@ export function Builder({ initialSchema }: Props) {
       <legend>{field.name}</legend>
       <label>Libellé <input value={field.label} onChange={event => update(index, { label: event.target.value })} /></label>
       <label><input type="checkbox" checked={field.required ?? false} onChange={event => update(index, { required: event.target.checked })} /> Champ requis</label>
+      <button type="button" onClick={() => moveField(index, -1)}>Monter {field.name}</button>
+      <button type="button" onClick={() => moveField(index, 1)}>Descendre {field.name}</button>
       <button type="button" onClick={() => removeField(field.name)}>Supprimer {field.name}</button>
     </fieldset>)}
+    <p role="status" aria-label="Déplacement des champs" aria-live="polite">{moveStatus}</p>
     {removeError && <p role="alert">{removeError}</p>}
     <fieldset>
       <legend>Ajouter un champ texte</legend>

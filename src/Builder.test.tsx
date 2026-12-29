@@ -126,3 +126,38 @@ test('blocks deletion of the last field in a step or form', async () => {
   expect(screen.getByRole('alert')).toBeInTheDocument()
   expect(screen.getByRole('group', { name: 'only' })).toBeInTheDocument()
 })
+
+test('reorders fields with keyboard and round-trips valid step order', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [
+    { name: 'first', label: 'First' }, { name: 'second', label: 'Second' }, { name: 'last', label: 'Last' },
+  ], steps: [['first', 'second'], ['last']] }} />)
+  const move = screen.getByRole('button', { name: 'Monter second' })
+  move.focus()
+  await user.keyboard('{Enter}')
+  expect(move).toHaveFocus()
+  expect(screen.getAllByRole('group').slice(0, 3).map(item => within(item).getByRole('button', { name: /Supprimer/ }).textContent)).toEqual(['Supprimer second', 'Supprimer first', 'Supprimer last'])
+  expect(screen.getByRole('status', { name: 'Déplacement des champs' })).toHaveTextContent('second déplacé')
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.steps).toEqual([['second', 'first'], ['last']])
+  expect(imported.fields.map(field => field.name)).toEqual(['second', 'first', 'last'])
+  expect(screen.getByRole('textbox', { name: 'Second' })).toBeInTheDocument()
+})
+
+test('rejects moves across steps or before a showWhen dependency', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [
+    { name: 'source', label: 'Source' },
+    { name: 'dependent', label: 'Dependent', showWhen: { field: 'source', equals: 'yes' } },
+    { name: 'last', label: 'Last' },
+  ], steps: [['source', 'dependent'], ['last']] }} />)
+  await user.click(screen.getByRole('button', { name: 'Monter dependent' }))
+  expect(screen.getByRole('status', { name: 'Déplacement des champs' })).toHaveTextContent('ordre ou schéma invalide')
+  await user.click(screen.getByRole('button', { name: 'Descendre dependent' }))
+  expect(screen.getByRole('status', { name: 'Déplacement des champs' })).toHaveTextContent('limite de l’étape')
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.fields.map(field => field.name)).toEqual(['source', 'dependent', 'last'])
+  expect(imported.fields[1].showWhen).toEqual({ field: 'source', equals: 'yes' })
+})
