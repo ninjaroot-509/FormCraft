@@ -161,3 +161,28 @@ test('rejects moves across steps or before a showWhen dependency', async () => {
   expect(imported.fields.map(field => field.name)).toEqual(['source', 'dependent', 'last'])
   expect(imported.fields[1].showWhen).toEqual({ field: 'source', equals: 'yes' })
 })
+
+test('edits and removes conditions using only earlier fields with preview and round-trip', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [
+    { name: 'choice', label: 'Choice' }, { name: 'detail', label: 'Detail' }, { name: 'later', label: 'Later' },
+  ] }} />)
+  const editor = screen.getByRole('group', { name: 'detail' })
+  const condition = within(editor).getByLabelText('Afficher si')
+  expect(within(condition).getByRole('option', { name: 'Choice (choice)' })).toBeInTheDocument()
+  expect(within(condition).queryByRole('option', { name: 'Later (later)' })).not.toBeInTheDocument()
+  await user.selectOptions(condition, 'choice')
+  await user.type(within(editor).getByLabelText('Valeur attendue'), 'yes')
+  expect(screen.queryByRole('textbox', { name: 'Detail' })).not.toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'yes')
+  expect(screen.getByRole('textbox', { name: 'Detail' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  let imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.fields[1].showWhen).toEqual({ field: 'choice', equals: 'yes' })
+  await user.selectOptions(condition, '')
+  expect(within(editor).queryByLabelText('Valeur attendue')).not.toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: 'Detail' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(imported.fields[1].showWhen).toBeUndefined()
+})

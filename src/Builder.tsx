@@ -87,6 +87,18 @@ export function Builder({ initialSchema }: Props) {
       <legend>{field.name}</legend>
       <label>Libellé <input value={field.label} onChange={event => update(index, { label: event.target.value })} /></label>
       <label><input type="checkbox" checked={field.required ?? false} onChange={event => update(index, { required: event.target.checked })} /> Champ requis</label>
+      <label>Afficher si <select value={field.showWhen?.field ?? ''} onChange={event => {
+        const source = event.target.value
+        update(index, { showWhen: source ? { field: source, equals: field.showWhen?.equals ?? '' } : undefined })
+        setPreviewVersion(previous => previous + 1)
+      }}>
+        <option value="">Toujours afficher</option>
+        {schema.fields.slice(0, index).map(previous => <option key={previous.name} value={previous.name}>{previous.label} ({previous.name})</option>)}
+      </select></label>
+      {field.showWhen && <label>Valeur attendue <input maxLength={1000} value={field.showWhen.equals} onChange={event => {
+        update(index, { showWhen: { field: field.showWhen!.field, equals: event.target.value } })
+        setPreviewVersion(previous => previous + 1)
+      }} /></label>}
       <button type="button" onClick={() => moveField(index, -1)}>Monter {field.name}</button>
       <button type="button" onClick={() => moveField(index, 1)}>Descendre {field.name}</button>
       <button type="button" onClick={() => removeField(field.name)}>Supprimer {field.name}</button>
