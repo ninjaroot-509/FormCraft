@@ -226,6 +226,10 @@ export function Builder({ initialSchema }: Props) {
       <label>Libellé <input value={field.label} aria-invalid={!field.label.trim() || field.label.trim().length > 200} aria-describedby={!field.label.trim() || field.label.trim().length > 200 ? `${labelErrorPrefix}-label-${index}` : undefined} onChange={event => update(index, { label: event.target.value })} /></label>
       {(!field.label.trim() || field.label.trim().length > 200) && <p id={`${labelErrorPrefix}-label-${index}`}>Le libellé doit contenir entre 1 et 200 caractères hors espaces autour.</p>}
       <label>Texte d’aide facultatif <textarea maxLength={1000} value={field.description ?? ''} onChange={event => update(index, { description: event.target.value || undefined })} /></label>
+      <label>Type de champ <select value={field.type ?? 'text'} onChange={event => update(index, { type: event.target.value as 'text' | 'textarea' })}>
+        <option value="text">Texte sur une ligne</option>
+        <option value="textarea">Texte sur plusieurs lignes</option>
+      </select></label>
       <label><input type="checkbox" checked={field.required ?? false} onChange={event => update(index, { required: event.target.checked })} /> Champ requis</label>
       <label>Afficher si <select value={field.showWhen?.field ?? ''} onChange={event => {
         const source = event.target.value
