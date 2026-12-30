@@ -327,3 +327,28 @@ test('aborts obsolete validations on edit, back navigation, and unmount', async 
   expect(signals[3].aborted).toBe(true)
   expect(onSubmit).not.toHaveBeenCalled()
 })
+
+test('custom renderers preserve validation, associations and native fallback', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [
+    { name: 'custom', label: 'Custom', description: 'Help text', required: true },
+    { name: 'native', label: 'Native' },
+  ] }} renderers={{ custom: props => <input {...props} data-testid="custom-control" /> }} onSubmit={onSubmit} />)
+  const custom = screen.getByRole('textbox', { name: /custom/i })
+  expect(custom).toHaveAttribute('data-testid', 'custom-control')
+  expect(custom).toHaveAccessibleDescription('Help text')
+  expect(screen.getByRole('textbox', { name: /native/i }).tagName).toBe('INPUT')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(custom).toHaveAttribute('aria-invalid', 'true')
+  expect(custom).toHaveAccessibleDescription('Help text Ce champ est requis.')
+  expect(onSubmit).not.toHaveBeenCalled()
+  await user.type(custom, 'valid')
+  await user.click(screen.getByRole('button', { name: /envoyer/i }))
+  expect(onSubmit).toHaveBeenCalledWith({ custom: 'valid', native: '' })
+})
+
+test('does not invoke inherited renderer names', () => {
+  render(<Form schema={{ fields: [{ name: 'toString', label: 'Field' }] }} renderers={{}} onSubmit={vi.fn()} />)
+  expect(screen.getByRole('textbox', { name: 'Field' }).tagName).toBe('INPUT')
+})
