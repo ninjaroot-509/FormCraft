@@ -75,6 +75,8 @@ La prop facultative `renderers` associe un nom de champ à une fonction React lo
 
 La propriété facultative `group` contient le libellé d’un groupe visuel. Des champs contigus portant le même libellé sont affichés dans un `fieldset` avec une `legend`. Un groupe doit rester contigu et dans une seule étape ; un groupe dont tous les champs sont masqués ne produit aucun élément. Les valeurs restent plates : il ne s’agit pas de données imbriquées. Le constructeur conserve les groupes importés et refuse les opérations qui rendraient leur ordre invalide.
 
+Dans le constructeur, « Groupes visuels » permet de choisir une légende et une plage contiguë de champs pour créer ou renommer un groupe. Une plage invalide ou répartie sur plusieurs étapes est refusée. Le bouton de suppression retire le regroupement sans supprimer les champs ; l’aperçu est réinitialisé après modification.
+
 ### Projection de valeurs imbriquées
 
 `projectValues(values, mappings)` dans `src/projectValues.ts` est un adaptateur local facultatif à appeler dans `onSubmit` après validation : `projectValues(values, [{ field: 'name', path: ['person', 'name'] }])`. Chaque chemin est un tableau de clés explicites ; les champs non mappés ou absents (notamment masqués) sont omis. Les chemins vides, trop profonds, en collision ou contenant des clés réservées sont refusés, même si le champ correspondant est absent. Le formulaire continue de transmettre des valeurs plates par défaut ; cette projection ne modifie pas le schéma JSON.

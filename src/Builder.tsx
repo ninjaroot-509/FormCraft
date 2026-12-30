@@ -18,11 +18,18 @@ export function Builder({ initialSchema }: Props) {
   const [renameDrafts, setRenameDrafts] = useState<Map<string, string>>(() => new Map())
   const [renameError, setRenameError] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
+  const [groupStart, setGroupStart] = useState(() => initialSchema.fields[0]?.name ?? '')
+  const [groupEnd, setGroupEnd] = useState(() => initialSchema.fields[0]?.name ?? '')
+  const [groupLegend, setGroupLegend] = useState('')
+  const [groupStatus, setGroupStatus] = useState('')
+  const groupLegendInput = useRef<HTMLInputElement>(null)
+  const focusAfterGroupRemoval = useRef(false)
   const newNameInput = useRef<HTMLInputElement>(null)
   const focusAfterRemoval = useRef(false)
   const renameInputs = useRef(new Map<string, HTMLInputElement>())
   const focusAfterRename = useRef<string | null>(null)
   useLayoutEffect(() => {
+    if (focusAfterGroupRemoval.current) { focusAfterGroupRemoval.current = false; groupLegendInput.current?.focus() }
     if (focusAfterRemoval.current) { focusAfterRemoval.current = false; newNameInput.current?.focus() }
     if (focusAfterRename.current !== null) { renameInputs.current.get(focusAfterRename.current)?.focus(); focusAfterRename.current = null }
   }, [schema])
@@ -83,6 +90,36 @@ export function Builder({ initialSchema }: Props) {
     } catch { setRemoveError('Suppression impossible : le formulaire ou une étape doit conserver au moins un champ valide.') }
   }
 
+  function applyGroup() {
+    const legend = groupLegend.trim()
+    const start = schema.fields.findIndex(field => field.name === groupStart)
+    const end = schema.fields.findIndex(field => field.name === groupEnd)
+    if (!legend || start < 0 || end < start) {
+      setGroupStatus('Choisissez une légende et une plage de champs valide.')
+      return
+    }
+    const fields = schema.fields.map((field, index) => index >= start && index <= end ? { ...field, group: legend } : field)
+    const next = { ...schema, fields }
+    try {
+      exportFormSchema(next)
+      setSchema(next); setGroupStatus('Groupe enregistré.'); setExported(''); setError(''); setSubmitted(false); setPreviewVersion(previous => previous + 1)
+    } catch { setGroupStatus('Groupe invalide : vérifiez la légende, la contiguïté et les étapes.') }
+  }
+
+  function removeGroup(legend: string) {
+    const fields = schema.fields.map(field => {
+      if (field.group !== legend) return field
+      const { group: _group, ...rest } = field
+      return rest
+    })
+    const next = { ...schema, fields }
+    try {
+      exportFormSchema(next)
+      focusAfterGroupRemoval.current = true
+      setSchema(next); setGroupStatus('Groupe supprimé, champs conservés.'); setExported(''); setError(''); setSubmitted(false); setPreviewVersion(previous => previous + 1)
+    } catch { setGroupStatus('Suppression impossible : le schéma est invalide.') }
+  }
+
   function moveField(index: number, direction: -1 | 1) {
     const target = index + direction
     const field = schema.fields[index]
@@ -138,6 +175,15 @@ export function Builder({ initialSchema }: Props) {
       <button type="button" onClick={() => moveField(index, 1)}>Descendre {field.name}</button>
       <button type="button" onClick={() => removeField(field.name)}>Supprimer {field.name}</button>
     </fieldset>)}
+    <fieldset>
+      <legend>Groupes visuels</legend>
+      <label>Légende du groupe <input ref={groupLegendInput} value={groupLegend} onChange={event => setGroupLegend(event.target.value)} /></label>
+      <label>Premier champ <select value={schema.fields.some(field => field.name === groupStart) ? groupStart : ''} onChange={event => setGroupStart(event.target.value)}>{!schema.fields.some(field => field.name === groupStart) && <option value="">Choisir un champ</option>}{schema.fields.map(field => <option key={field.name} value={field.name}>{field.label} ({field.name})</option>)}</select></label>
+      <label>Dernier champ <select value={schema.fields.some(field => field.name === groupEnd) ? groupEnd : ''} onChange={event => setGroupEnd(event.target.value)}>{!schema.fields.some(field => field.name === groupEnd) && <option value="">Choisir un champ</option>}{schema.fields.map(field => <option key={field.name} value={field.name}>{field.label} ({field.name})</option>)}</select></label>
+      <button type="button" onClick={applyGroup}>Enregistrer le groupe</button>
+      {[...new Set(schema.fields.map(field => field.group).filter((group): group is string => Boolean(group)))].map(group => <button key={group} type="button" onClick={() => removeGroup(group)}>Supprimer le groupe {group}</button>)}
+      <p role="status" aria-live="polite">{groupStatus}</p>
+    </fieldset>
     <p role="status" aria-label="Déplacement des champs" aria-live="polite">{moveStatus}</p>
     {renameError && <p role="alert">{renameError}</p>}
     {removeError && <p role="alert">{removeError}</p>}
