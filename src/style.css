@@ -1,0 +1,32 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1c3040;
+  background: #eef3f5;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1440px; margin: auto; padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; }
+.page-header { border-bottom: 2px solid #b7cdd3; margin-bottom: 1.75rem; }
+h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -.04em; margin: 0; }
+.page-header p { color: #4a626d; margin: .4rem 0 1.4rem; }
+h2 { font-size: 1.35rem; margin: 0 0 1rem; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr); gap: 2rem; align-items: start; }
+.editor, .preview { min-width: 0; }
+.preview { position: sticky; top: 1rem; background: #fff; border: 1px solid #bcced3; border-top: 4px solid #007b78; border-radius: .5rem; padding: 1.5rem; overflow-wrap: anywhere; max-height: calc(100vh - 2rem); overflow-y: auto; }
+fieldset { min-width: 0; margin: 1rem 0; padding: 1.1rem; border: 1px solid #b7cbd1; border-radius: .5rem; background: #fff; }
+legend { font-weight: 700; padding: 0 .35rem; overflow-wrap: anywhere; }
+label { display: block; font-weight: 600; margin: .85rem 0; }
+input:not([type='checkbox']), textarea, select { display: block; width: 100%; min-width: 0; margin-top: .35rem; padding: .6rem .7rem; border: 1px solid #7d959d; border-radius: .3rem; background: #fff; color: #1c3040; font: inherit; font-weight: 400; }
+textarea { min-height: 5rem; resize: vertical; }
+input[type='checkbox'] { margin-right: .45rem; }
+button { font: inherit; font-weight: 600; color: #075b59; background: #fff; border: 1px solid #648f92; border-radius: .3rem; padding: .55rem .8rem; margin: .2rem .35rem .2rem 0; cursor: pointer; }
+button:hover:not(:disabled) { background: #e3f2f0; }
+button:disabled { color: #65777c; border-color: #aab9bd; background: #edf1f2; cursor: not-allowed; }
+:focus-visible { outline: 3px solid #b04f15; outline-offset: 2px; }
+[aria-invalid='true'] { border-color: #a32e2e !important; }
+[role='alert'] { color: #8d2525; }
+.preview form > div { margin-bottom: 1rem; }
+.preview form button[type='submit'] { background: #006d69; border-color: #006d69; color: #fff; }
+.preview form button[type='submit']:hover:not(:disabled) { background: #005451; }
+@media (max-width: 800px) { .workspace { grid-template-columns: minmax(0, 1fr); } .preview { position: static; max-height: none; overflow: visible; } }

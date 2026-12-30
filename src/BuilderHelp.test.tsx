@@ -34,3 +34,13 @@ test('a blank optional help draft does not erase preview answers', async () => {
   await user.type(screen.getByLabelText('Texte d’aide facultatif'), ' ')
   expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Alice')
 })
+
+
+test('each builder exposes its preview as a separately named region', () => {
+  const schema = { fields: [{ name: 'name', label: 'Name' }] }
+  render(<><Builder initialSchema={schema} /><Builder initialSchema={schema} /></>)
+  const previews = screen.getAllByRole('complementary', { name: 'Aperçu' })
+  expect(previews).toHaveLength(2)
+  expect(within(previews[0]).getByRole('textbox', { name: 'Name' })).toBeInTheDocument()
+  expect(within(previews[1]).getByRole('textbox', { name: 'Name' })).toBeInTheDocument()
+})
