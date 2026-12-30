@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 
 export type FormSchema = {
   steps?: string[][]
@@ -12,9 +12,16 @@ function fieldError(field: FormSchema['fields'][number], value: string): string 
   if (field.maxLength !== undefined && value.length > field.maxLength) return `Maximum : ${field.maxLength} caractères.`
 }
 
-type Props = { schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; validateAsync?: (values: Record<string, string>, signal: AbortSignal) => Promise<Record<string, string>>; onSubmit: (values: Record<string, string>) => void }
+export type TextFieldRenderProps = {
+  id: string; name: string; value: string; required?: boolean; minLength?: number; maxLength?: number
+  'aria-invalid': boolean; 'aria-describedby'?: string
+  onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void
+}
+export type FieldRenderers = Record<string, (props: TextFieldRenderProps) => ReactNode>
 
-export function Form({ schema, initialValues, steps, validateAsync, onSubmit }: Props) {
+type Props = { renderers?: FieldRenderers; schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; validateAsync?: (values: Record<string, string>, signal: AbortSignal) => Promise<Record<string, string>>; onSubmit: (values: Record<string, string>) => void }
+
+export function Form({ schema, initialValues, steps, validateAsync, onSubmit, renderers }: Props) {
   const groups = steps ?? schema.steps ?? [schema.fields.map(field => field.name)]
   const names = groups.flat()
   if (!groups.length || groups.some(group => !group.length) || names.length !== schema.fields.length || new Set(names).size !== names.length || schema.fields.some((field, index) => names[index] !== field.name)) {
@@ -112,9 +119,10 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit }: 
           })
         },
       }
+      const renderer = renderers && Object.hasOwn(renderers, field.name) ? renderers[field.name] : undefined
       return <div key={field.name}>
         <label htmlFor={inputId}>{field.label}{field.required && ' *'}</label>
-        {field.type === 'textarea' ? <textarea {...inputProps} /> : <input {...inputProps} />}
+        {renderer ? renderer(inputProps) : field.type === 'textarea' ? <textarea {...inputProps} /> : <input {...inputProps} />}
         {field.description && <p id={descriptionId}>{field.description}</p>}
         {errors.has(field.name) && <p id={errorId} role="alert">{errors.get(field.name)}</p>}
       </div>

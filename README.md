@@ -66,3 +66,7 @@ Chaque champ peut être affiché selon la valeur exacte d’un champ précédent
 Pour renommer un champ, saisir un nouveau nom et utiliser Renommer. Les références de conditions et d’étapes sont mises à jour ensemble après validation ; un nom invalide ou déjà utilisé est refusé sans modifier le schéma. L’aperçu est réinitialisé après renommage.
 
 Dans le constructeur, choisir « Nouvelle étape » lors de l’ajout d’un champ crée cette étape avec son premier champ. Le schéma entier est validé avant toute modification, y compris ses conditions existantes.
+
+### Rendu personnalisé local
+
+La prop facultative `renderers` associe un nom de champ à une fonction React locale, par exemple `renderers={{ name: props => <input {...props} /> }}`. Le contrôle doit transmettre toutes les propriétés reçues à un élément de saisie compatible afin de conserver les valeurs, la validation, le focus et les associations accessibles. Les champs sans entrée utilisent leur rendu natif. Les fonctions restent dans le code de l’application : elles ne font pas partie du JSON importé ou exporté.

@@ -130,3 +130,7 @@ test('rejects an imported condition referring to a later step', () => {
     { name: 'later', label: 'Later' },
   ], steps: [['first'], ['later']] }))).toThrow()
 })
+
+test('rejects renderer configuration from untrusted JSON', () => {
+  expect(() => parseFormSchema('{"fields":[{"name":"test","label":"Test","render":"function(){}"}]}')).toThrow()
+})
