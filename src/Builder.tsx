@@ -56,6 +56,10 @@ export function Builder({ initialSchema }: Props) {
   const [groupEnd, setGroupEnd] = useState(() => initialSchema.fields[0]?.name ?? '')
   const [groupLegend, setGroupLegend] = useState('')
   const [groupStatus, setGroupStatus] = useState('')
+  const [importText, setImportText] = useState('')
+  const [importCandidate, setImportCandidate] = useState<FormSchema | null>(null)
+  const [importError, setImportError] = useState('')
+  const importInput = useRef<HTMLTextAreaElement>(null)
   const groupLegendInput = useRef<HTMLInputElement>(null)
   const focusAfterGroupRemoval = useRef(false)
   const newNameInput = useRef<HTMLInputElement>(null)
@@ -177,6 +181,31 @@ export function Builder({ initialSchema }: Props) {
   let validSchema: FormSchema | undefined
   try { validSchema = parseFormSchema(exportFormSchema(schema)) } catch { /* Draft can be incomplete while editing. */ }
 
+  function prepareImport() {
+    try { setImportCandidate(parseFormSchema(importText)); setImportError('') }
+    catch { setImportCandidate(null); setImportError('Import invalide : vérifiez le schéma JSON.') }
+  }
+  function cancelImport() { setImportCandidate(null); setImportError(''); importInput.current?.focus() }
+  function confirmImport() {
+    if (!importCandidate || !validSchema) return
+    setSchema(importCandidate); setImportCandidate(null); setImportError(''); setExported(''); setError(''); setSubmitted(false)
+    setRenameDrafts(new Map()); setRenameError(''); setRemoveError(''); setMoveStatus(''); setAddError(''); setGroupStatus('')
+    setPreviewVersion(previous => previous + 1); importInput.current?.focus()
+  }
+  const fieldNames = (value: FormSchema) => value.fields.map(field => field.name).join(', ') || 'aucun'
+  const stepSummary = (value: FormSchema) => (value.steps ?? [value.fields.map(field => field.name)]).map((step, index) => `Étape ${index + 1} : ${step.join(', ')}`).join(' ; ')
+  const groupSummary = (value: FormSchema) => {
+    const groups = new Map<string, string[]>()
+    for (const field of value.fields) if (field.group) groups.set(field.group, [...(groups.get(field.group) ?? []), field.name])
+    return [...groups].map(([label, names]) => `${label} : ${names.join(', ')}`).join(' ; ') || 'aucun'
+  }
+  const added = importCandidate?.fields.filter(field => !schema.fields.some(current => current.name === field.name)).map(field => field.name) ?? []
+  const removed = schema.fields.filter(field => importCandidate && !importCandidate.fields.some(candidate => candidate.name === field.name)).map(field => field.name)
+  const changed = importCandidate?.fields.filter(field => {
+    const current = schema.fields.find(item => item.name === field.name)
+    return current && !sameSchema({ fields: [current] }, { fields: [field] })
+  }).map(field => field.name) ?? []
+
   function exportSchema() {
     try { setExported(exportFormSchema(schema)); setError('') }
     catch { setExported(''); setError('Le schéma est invalide. Vérifiez les libellés et les références.') }
@@ -233,6 +262,25 @@ export function Builder({ initialSchema }: Props) {
       </select></label>
       <button type="button" onClick={addField}>Ajouter le champ</button>
       {addError && <p role="alert">{addError}</p>}
+    </fieldset>
+    <fieldset>
+      <legend>Importer un schéma</legend>
+      <label>Schéma JSON à importer <textarea ref={importInput} value={importText} onChange={event => { setImportText(event.target.value); setImportCandidate(null); setImportError('') }} /></label>
+      <button type="button" onClick={prepareImport}>Prévisualiser l’import</button>
+      {importError && <p role="alert">{importError}</p>}
+      {importCandidate && <section aria-label="Aperçu des changements" aria-live="polite">
+        <h3>Aperçu des changements</h3>
+        <p>Champs ajoutés : {added.join(', ') || 'aucun'}</p>
+        <p>Champs supprimés : {removed.join(', ') || 'aucun'}</p>
+        <p>Champs modifiés : {changed.join(', ') || 'aucun'}</p>
+        {changed.map(name => <div key={name}><p>Avant {name} : {JSON.stringify(schema.fields.find(field => field.name === name))}</p><p>Après {name} : {JSON.stringify(importCandidate.fields.find(field => field.name === name))}</p></div>)}
+        <p>Ordre actuel : {fieldNames(schema)}</p><p>Nouvel ordre : {fieldNames(importCandidate)}</p>
+        <p>Étapes actuelles : {stepSummary(schema)}</p><p>Nouvelles étapes : {stepSummary(importCandidate)}</p>
+        <p>Groupes actuels : {groupSummary(schema)}</p><p>Nouveaux groupes : {groupSummary(importCandidate)}</p>
+        {!validSchema && <p>Corrigez le schéma actuel avant de le remplacer.</p>}
+        <button type="button" disabled={!validSchema} onClick={confirmImport}>Confirmer le remplacement</button>
+        <button type="button" onClick={cancelImport}>Annuler l’import</button>
+      </section>}
     </fieldset>
     <button type="button" onClick={exportSchema}>Exporter le schéma</button>
     {error && <p role="alert">{error}</p>}

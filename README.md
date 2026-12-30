@@ -79,6 +79,8 @@ Dans le constructeur, « Groupes visuels » permet de choisir une légende et un
 
 Le constructeur propose « Annuler » et « Rétablir » pour les modifications de schéma valides, avec un historique local limité à 50 états. Une nouvelle modification efface les états à rétablir ; annuler un brouillon invalide restaure le dernier schéma valide. Les réponses saisies dans l’aperçu ne sont pas enregistrées et l’aperçu est réinitialisé lors de la navigation dans l’historique.
 
+Le constructeur permet de coller un schéma JSON puis de prévisualiser les champs ajoutés, supprimés et modifiés, leur ordre, les étapes et les groupes avant confirmation. L’annulation conserve le formulaire courant et ses réponses d’aperçu ; la confirmation remplace le schéma et réinitialise l’aperçu. Le remplacement peut ensuite être annulé dans l’historique, qui ne conserve pas les réponses. Le schéma actuel doit être valide pour confirmer le remplacement.
+
 ### Projection de valeurs imbriquées
 
 `projectValues(values, mappings)` dans `src/projectValues.ts` est un adaptateur local facultatif à appeler dans `onSubmit` après validation : `projectValues(values, [{ field: 'name', path: ['person', 'name'] }])`. Chaque chemin est un tableau de clés explicites ; les champs non mappés ou absents (notamment masqués) sont omis. Les chemins vides, trop profonds, en collision ou contenant des clés réservées sont refusés, même si le champ correspondant est absent. Le formulaire continue de transmettre des valeurs plates par défaut ; cette projection ne modifie pas le schéma JSON.
