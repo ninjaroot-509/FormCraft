@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ComponentType } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ComponentType, Fragment } from 'react'
 
 export type FormSchema = {
   steps?: string[][]
-  fields: { name: string; label: string; description?: string; type?: 'text' | 'textarea'; required?: boolean; minLength?: number; maxLength?: number; showWhen?: { field: string; equals: string } }[]
+  fields: { name: string; label: string; description?: string; group?: string; type?: 'text' | 'textarea'; required?: boolean; minLength?: number; maxLength?: number; showWhen?: { field: string; equals: string } }[]
 }
 
 function fieldError(field: FormSchema['fields'][number], value: string): string | undefined {
@@ -26,6 +26,17 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit, re
   const names = groups.flat()
   if (!groups.length || groups.some(group => !group.length) || names.length !== schema.fields.length || new Set(names).size !== names.length || schema.fields.some((field, index) => names[index] !== field.name)) {
     throw new Error("Steps must contain every field exactly once in schema order")
+  }
+  const groupSteps = new Map<string, number>()
+  let lastGroup: string | undefined
+  for (const [index, field] of schema.fields.entries()) {
+    const group = field.group
+    const stepIndex = groups.findIndex(items => items.includes(field.name))
+    if (group && groupSteps.has(group) && (lastGroup !== group || groupSteps.get(group) !== stepIndex)) {
+      throw new Error('Groups must be contiguous and contained within one step')
+    }
+    if (group) groupSteps.set(group, stepIndex)
+    lastGroup = group
   }
   const [step, setStep] = useState(0)
   const [pending, setPending] = useState(false)
@@ -93,9 +104,13 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit, re
     }
   }
 
-  return <form onSubmit={submit} noValidate>
-    {groups.length > 1 && <p role="status" aria-live="polite">Étape {step + 1} sur {groups.length}</p>}
-    {currentFields.map(field => {
+  const sections: Array<{ group?: string; fields: typeof currentFields }> = []
+  for (const field of currentFields) {
+    const previous = sections.at(-1)
+    if (field.group && previous?.group === field.group) previous.fields.push(field)
+    else sections.push({ group: field.group, fields: [field] })
+  }
+  function renderField(field: FormSchema['fields'][number]) {
       const index = schema.fields.indexOf(field)
       const inputId = `${id}-${index}`
       const errorId = `${inputId}-error`
@@ -126,7 +141,12 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit, re
         {field.description && <p id={descriptionId}>{field.description}</p>}
         {errors.has(field.name) && <p id={errorId} role="alert">{errors.get(field.name)}</p>}
       </div>
-    })}
+  }
+  return <form onSubmit={submit} noValidate>
+    {groups.length > 1 && <p role="status" aria-live="polite">Étape {step + 1} sur {groups.length}</p>}
+    {sections.map(section => section.group
+      ? <fieldset key={`group:${section.group}`}><legend>{section.group}</legend>{section.fields.map(renderField)}</fieldset>
+      : <Fragment key={`field:${section.fields[0].name}`}>{section.fields.map(renderField)}</Fragment>)}
     {asyncFailure && <p role="alert">La validation a échoué. Veuillez réessayer.</p>}
     {step > 0 && <button type="button" onClick={() => { invalidate(); setErrors(new Map()); setStep(step - 1) }}>Précédent</button>}
     <button type="submit" disabled={pending}>{step < groups.length - 1 ? "Suivant" : "Envoyer"}</button>

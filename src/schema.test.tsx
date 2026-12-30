@@ -134,3 +134,12 @@ test('rejects an imported condition referring to a later step', () => {
 test('rejects renderer configuration from untrusted JSON', () => {
   expect(() => parseFormSchema('{"fields":[{"name":"test","label":"Test","render":"function(){}"}]}')).toThrow()
 })
+
+test('validates and roundtrips contiguous groups within one step', () => {
+  const value = { fields: [{name:'a',label:'A',group:'Details'},{name:'b',label:'B',group:'Details'},{name:'c',label:'C'}], steps:[['a','b'],['c']] }
+  expect(parseFormSchema(exportFormSchema(value))).toEqual(value)
+  expect(() => parseFormSchema(JSON.stringify({fields:[{name:'a',label:'A',group:''}]}))).toThrow()
+  expect(() => parseFormSchema(JSON.stringify({fields:[{name:'a',label:'A',group:'X'},{name:'b',label:'B'},{name:'c',label:'C',group:'X'}]}))).toThrow()
+  expect(() => parseFormSchema(JSON.stringify({fields:[{name:'a',label:'A',group:'X'},{name:'b',label:'B',group:'X'}],steps:[['a'],['b']]}))).toThrow()
+  expect(() => parseFormSchema(JSON.stringify({fields:[{name:'a',label:'A',group:{legend:'X'}}]}))).toThrow()
+})
