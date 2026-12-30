@@ -77,6 +77,8 @@ La propriété facultative `group` contient le libellé d’un groupe visuel. De
 
 Dans le constructeur, « Groupes visuels » permet de choisir une légende et une plage contiguë de champs pour créer ou renommer un groupe. Une plage invalide ou répartie sur plusieurs étapes est refusée. Le bouton de suppression retire le regroupement sans supprimer les champs ; l’aperçu est réinitialisé après modification.
 
+Le constructeur propose « Annuler » et « Rétablir » pour les modifications de schéma valides, avec un historique local limité à 50 états. Une nouvelle modification efface les états à rétablir ; annuler un brouillon invalide restaure le dernier schéma valide. Les réponses saisies dans l’aperçu ne sont pas enregistrées et l’aperçu est réinitialisé lors de la navigation dans l’historique.
+
 ### Projection de valeurs imbriquées
 
 `projectValues(values, mappings)` dans `src/projectValues.ts` est un adaptateur local facultatif à appeler dans `onSubmit` après validation : `projectValues(values, [{ field: 'name', path: ['person', 'name'] }])`. Chaque chemin est un tableau de clés explicites ; les champs non mappés ou absents (notamment masqués) sont omis. Les chemins vides, trop profonds, en collision ou contenant des clés réservées sont refusés, même si le champ correspondant est absent. Le formulaire continue de transmettre des valeurs plates par défaut ; cette projection ne modifie pas le schéma JSON.
