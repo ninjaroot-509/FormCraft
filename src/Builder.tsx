@@ -30,6 +30,7 @@ type Props = { initialSchema: FormSchema }
 
 export function Builder({ initialSchema }: Props) {
   const labelErrorPrefix = useId()
+  const previewTitleId = useId()
   const [history, dispatchHistory] = useReducer(historyReducer, initialSchema, initial => {
     const present = structuredClone(initial)
     return { present, lastValid: isValid(present) ? present : null, past: [], future: [] }
@@ -212,7 +213,8 @@ export function Builder({ initialSchema }: Props) {
     catch { setExported(''); setError('Le schéma est invalide. Vérifiez les libellés et les références.') }
   }
 
-  return <section aria-label="Constructeur de formulaire">
+  return <section aria-label="Constructeur de formulaire" className="workspace">
+    <div className="editor">
     <h2>Modifier les champs</h2>
     <button type="button" disabled={!hasDraft && history.past.length === 0} onClick={() => travel('undo')}>Annuler</button>
     <button type="button" disabled={hasDraft || history.future.length === 0} onClick={() => travel('redo')}>Rétablir</button>
@@ -292,8 +294,11 @@ export function Builder({ initialSchema }: Props) {
     <button type="button" onClick={exportSchema}>Exporter le schéma</button>
     {error && <p role="alert">{error}</p>}
     {exported && <label>Schéma JSON <textarea readOnly value={exported} /></label>}
-    <h2>Aperçu</h2>
+    </div>
+    <aside className="preview" aria-labelledby={previewTitleId} tabIndex={0}>
+    <h2 id={previewTitleId}>Aperçu</h2>
     {validSchema ? <Form key={previewVersion} schema={validSchema} onSubmit={() => setSubmitted(true)} /> : <p>Complétez les champs pour afficher l’aperçu.</p>}
-    {submitted && <p>Formulaire soumis dans l’aperçu.</p>}
+    {submitted && <p role="status">Formulaire soumis dans l’aperçu.</p>}
+    </aside>
   </section>
 }
