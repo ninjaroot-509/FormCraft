@@ -37,6 +37,22 @@ test('does not export invalid drafts', async () => {
   expect(screen.queryByLabelText('Schéma JSON')).not.toBeInTheDocument()
 })
 
+test('edits accessible field help, exports it and removes it when cleared', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [{ name: 'name', label: 'Name' }] }} />)
+  const help = screen.getByLabelText('Texte d’aide facultatif')
+  await user.type(help, 'Enter your full name')
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription('Enter your full name')
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  expect(parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value).fields[0].description).toBe('Enter your full name')
+  await user.clear(help)
+  expect(screen.getByRole('textbox', { name: 'Name' })).not.toHaveAttribute('aria-describedby')
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  expect(parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value).fields[0]).not.toHaveProperty('description')
+  await user.click(screen.getByRole('button', { name: 'Annuler' }))
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription('Enter your full name')
+})
+
 test('changes field type while preserving preview values and round trips through export and history', async () => {
   const user = userEvent.setup()
   render(<Builder initialSchema={{ fields: [{ name: 'name', label: 'Name', required: true }] }} />)
