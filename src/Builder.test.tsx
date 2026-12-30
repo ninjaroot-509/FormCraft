@@ -52,6 +52,24 @@ test('changes field type while preserving preview values and round trips through
   expect(screen.getByRole('textbox', { name: /Name/ }).tagName).toBe('TEXTAREA')
 })
 
+test('associates invalid label guidance with the affected editor and clears it on correction', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [{ name: 'first', label: 'First' }, { name: 'second', label: 'Second' }] }} />)
+  const first = within(screen.getByRole('group', { name: 'first' })).getByLabelText('Libellé')
+  const second = within(screen.getByRole('group', { name: 'second' })).getByLabelText('Libellé')
+  await user.clear(first)
+  expect(first).toHaveAttribute('aria-invalid', 'true')
+  expect(first).toHaveAccessibleDescription(/entre 1 et 200/)
+  expect(second).toHaveAttribute('aria-invalid', 'false')
+  await user.type(first, 'Corrected')
+  expect(first).toHaveAttribute('aria-invalid', 'false')
+  expect(first).not.toHaveAttribute('aria-describedby')
+  fireEvent.change(first, { target: { value: 'x'.repeat(201) } })
+  expect(first).toHaveAccessibleDescription(/entre 1 et 200/)
+  await user.click(screen.getByRole('button', { name: 'Annuler' }))
+  expect(first).toHaveAttribute('aria-invalid', 'false')
+})
+
 test('adds a unique text field to a selected step and preserves conditional references through export', async () => {
   const user = userEvent.setup()
   render(<Builder initialSchema={{ fields: [
