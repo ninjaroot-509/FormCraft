@@ -223,6 +223,7 @@ export function Builder({ initialSchema }: Props) {
       }} /></label>
       <button type="button" onClick={() => renameField(field.name)}>Renommer {field.name}</button>
       <label>Libellé <input value={field.label} onChange={event => update(index, { label: event.target.value })} /></label>
+      <label>Texte d’aide facultatif <textarea maxLength={1000} value={field.description ?? ''} onChange={event => update(index, { description: event.target.value || undefined })} /></label>
       <label><input type="checkbox" checked={field.required ?? false} onChange={event => update(index, { required: event.target.checked })} /> Champ requis</label>
       <label>Afficher si <select value={field.showWhen?.field ?? ''} onChange={event => {
         const source = event.target.value

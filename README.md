@@ -55,6 +55,8 @@ La prop facultative `validateAsync(values, signal)` retourne une promesse conten
 
 L’application propose un éditeur des libellés et du caractère requis des champs existants, un aperçu utilisant `Form` et un export JSON validé. Les noms, conditions et étapes du schéma sont conservés ; les brouillons invalides ne peuvent pas être exportés. Le composant `Builder` reçoit son schéma initial par `initialSchema`.
 
+Chaque champ peut recevoir un texte d’aide facultatif de 1 000 caractères au maximum. Il apparaît dans l’aperçu et reste associé au champ pour les technologies d’assistance ; vider le texte supprime la description du schéma exporté.
+
 Le constructeur ajoute également des champs texte avec un nom unique valide et un libellé. Pour un schéma à étapes, choisir l’étape : le champ est inséré à sa fin sans modifier les références existantes.
 
 La suppression est refusée lorsqu’un champ est référencé par `showWhen`, ou si elle laisserait un formulaire ou une étape invalide. Une suppression valide réinitialise l’aperçu.
