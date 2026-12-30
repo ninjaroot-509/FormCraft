@@ -1,4 +1,4 @@
-import { useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { Form, type FormSchema } from './Form'
 import { exportFormSchema, parseFormSchema } from './schema'
 
@@ -29,6 +29,7 @@ function historyReducer(state: History, action: HistoryAction): History {
 type Props = { initialSchema: FormSchema }
 
 export function Builder({ initialSchema }: Props) {
+  const labelErrorPrefix = useId()
   const [history, dispatchHistory] = useReducer(historyReducer, initialSchema, initial => {
     const present = structuredClone(initial)
     return { present, lastValid: isValid(present) ? present : null, past: [], future: [] }
@@ -222,7 +223,8 @@ export function Builder({ initialSchema }: Props) {
         setRenameDrafts(previous => new Map(previous).set(field.name, value))
       }} /></label>
       <button type="button" onClick={() => renameField(field.name)}>Renommer {field.name}</button>
-      <label>Libellé <input value={field.label} onChange={event => update(index, { label: event.target.value })} /></label>
+      <label>Libellé <input value={field.label} aria-invalid={!field.label.trim() || field.label.trim().length > 200} aria-describedby={!field.label.trim() || field.label.trim().length > 200 ? `${labelErrorPrefix}-label-${index}` : undefined} onChange={event => update(index, { label: event.target.value })} /></label>
+      {(!field.label.trim() || field.label.trim().length > 200) && <p id={`${labelErrorPrefix}-label-${index}`}>Le libellé doit contenir entre 1 et 200 caractères hors espaces autour.</p>}
       <label><input type="checkbox" checked={field.required ?? false} onChange={event => update(index, { required: event.target.checked })} /> Champ requis</label>
       <label>Afficher si <select value={field.showWhen?.field ?? ''} onChange={event => {
         const source = event.target.value
