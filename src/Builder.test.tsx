@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test } from 'vitest'
 import { Builder } from './Builder'
@@ -311,4 +311,52 @@ test('creates, renames and removes visual groups without losing fields', async (
   result = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
   expect(result.fields.map(field => field.name)).toEqual(['a','b','c'])
   expect(result.fields.every(field => !field.group)).toBe(true)
+})
+
+test('undo and redo restore groups and steps, clear preview values, and discard redo after an edit', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields:[{name:'a',label:'A',group:'Details'},{name:'b',label:'B',group:'Details'},{name:'c',label:'C'}],steps:[['a','b'],['c']] }}/>)
+  await user.type(screen.getByRole('textbox',{name:'A'}), 'private answer')
+  await user.click(screen.getByRole('button',{name:'Supprimer le groupe Details'}))
+  await user.click(screen.getByRole('button',{name:'Supprimer b'}))
+  const undo = screen.getByRole('button',{name:'Annuler'})
+  const redo = screen.getByRole('button',{name:'Rétablir'})
+  undo.focus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('textbox',{name:'B'})).toBeInTheDocument()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('group',{name:'Details'})).toBeInTheDocument()
+  expect(screen.getByRole('textbox',{name:'A'})).toHaveValue('')
+  await user.click(screen.getByRole('button',{name:'Exporter le schéma'}))
+  let result = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(result.steps).toEqual([['a','b'],['c']])
+  expect(result.fields.map(field => field.group)).toEqual(['Details','Details',undefined])
+  await user.click(redo)
+  expect(screen.queryByRole('group',{name:'Details'})).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button',{name:'Supprimer b'}))
+  expect(redo).toBeDisabled()
+  await user.click(screen.getByRole('button',{name:'Exporter le schéma'}))
+  result = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+  expect(result.steps).toEqual([['a'],['c']])
+})
+
+test('undo discards an invalid label draft without recording it for redo', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{fields:[{name:'a',label:'Alpha'}]}} />)
+  const editor = screen.getByRole('group',{name:'a'})
+  await user.clear(within(editor).getByLabelText('Libellé'))
+  await user.click(screen.getByRole('button',{name:'Annuler'}))
+  expect(within(editor).getByLabelText('Libellé')).toHaveValue('Alpha')
+  expect(screen.getByRole('button',{name:'Rétablir'})).toBeDisabled()
+})
+
+
+test('limits undo history to fifty valid states', () => {
+  render(<Builder initialSchema={{fields:[{name:'a',label:'0'}]}} />)
+  const label = within(screen.getByRole('group',{name:'a'})).getByLabelText('Libellé')
+  for (let index = 1; index <= 55; index++) fireEvent.change(label, {target:{value:String(index)}})
+  const undo = screen.getByRole('button',{name:'Annuler'})
+  for (let index = 0; index < 50; index++) fireEvent.click(undo)
+  expect(label).toHaveValue('5')
+  expect(undo).toBeDisabled()
 })

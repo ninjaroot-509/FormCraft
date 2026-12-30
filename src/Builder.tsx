@@ -1,11 +1,45 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { Form, type FormSchema } from './Form'
 import { exportFormSchema, parseFormSchema } from './schema'
+
+type History = { present: FormSchema; lastValid: FormSchema | null; past: FormSchema[]; future: FormSchema[] }
+type HistoryAction = { type: 'edit'; change: FormSchema | ((schema: FormSchema) => FormSchema) } | { type: 'undo' | 'redo' }
+const HISTORY_LIMIT = 50
+const sameSchema = (a: FormSchema, b: FormSchema) => JSON.stringify(a) === JSON.stringify(b)
+function isValid(schema: FormSchema) { try { exportFormSchema(schema); return true } catch { return false } }
+function historyReducer(state: History, action: HistoryAction): History {
+  if (action.type === 'edit') {
+    const next = typeof action.change === 'function' ? action.change(state.present) : action.change
+    if (sameSchema(next, state.present)) return state
+    if (!isValid(next)) return { ...state, present: next, future: [] }
+    const past = state.lastValid && !sameSchema(state.lastValid, next) ? [...state.past, state.lastValid].slice(-HISTORY_LIMIT) : state.past
+    return { present: next, lastValid: next, past, future: [] }
+  }
+  if (action.type === 'undo') {
+    if (state.lastValid && !sameSchema(state.present, state.lastValid)) return { ...state, present: state.lastValid, future: [] }
+    const previous = state.past.at(-1)
+    if (!previous) return state
+    return { present: previous, lastValid: previous, past: state.past.slice(0, -1), future: state.lastValid ? [state.lastValid, ...state.future].slice(0, HISTORY_LIMIT) : state.future }
+  }
+  const next = state.future[0]
+  if (!next) return state
+  return { present: next, lastValid: next, past: state.lastValid ? [...state.past, state.lastValid].slice(-HISTORY_LIMIT) : state.past, future: state.future.slice(1) }
+}
 
 type Props = { initialSchema: FormSchema }
 
 export function Builder({ initialSchema }: Props) {
-  const [schema, setSchema] = useState<FormSchema>(() => structuredClone(initialSchema))
+  const [history, dispatchHistory] = useReducer(historyReducer, initialSchema, initial => {
+    const present = structuredClone(initial)
+    return { present, lastValid: isValid(present) ? present : null, past: [], future: [] }
+  })
+  const schema = history.present
+  const setSchema = (change: FormSchema | ((schema: FormSchema) => FormSchema)) => dispatchHistory({ type: 'edit', change })
+  const hasDraft = !!history.lastValid && !sameSchema(schema, history.lastValid)
+  function travel(type: 'undo' | 'redo') {
+    dispatchHistory({ type }); setExported(''); setError(''); setSubmitted(false); setPreviewVersion(previous => previous + 1)
+    setRenameDrafts(new Map()); setRenameError(''); setRemoveError(''); setMoveStatus(''); setAddError(''); setGroupStatus('')
+  }
   const [exported, setExported] = useState('')
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -150,6 +184,8 @@ export function Builder({ initialSchema }: Props) {
 
   return <section aria-label="Constructeur de formulaire">
     <h2>Modifier les champs</h2>
+    <button type="button" disabled={!hasDraft && history.past.length === 0} onClick={() => travel('undo')}>Annuler</button>
+    <button type="button" disabled={hasDraft || history.future.length === 0} onClick={() => travel('redo')}>Rétablir</button>
     {schema.fields.map((field, index) => <fieldset key={field.name}>
       <legend>{field.name}</legend>
       <label>Nouveau nom <input ref={element => { if (element) renameInputs.current.set(field.name, element); else renameInputs.current.delete(field.name) }} value={renameDrafts.get(field.name) ?? field.name} onChange={event => {
