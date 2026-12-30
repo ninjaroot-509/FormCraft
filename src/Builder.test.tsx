@@ -37,6 +37,21 @@ test('does not export invalid drafts', async () => {
   expect(screen.queryByLabelText('Schéma JSON')).not.toBeInTheDocument()
 })
 
+test('changes field type while preserving preview values and round trips through export and history', async () => {
+  const user = userEvent.setup()
+  render(<Builder initialSchema={{ fields: [{ name: 'name', label: 'Name', required: true }] }} />)
+  await user.type(screen.getByRole('textbox', { name: /Name/ }), 'Alice')
+  await user.selectOptions(screen.getByLabelText('Type de champ'), 'textarea')
+  expect(screen.getByRole('textbox', { name: /Name/ }).tagName).toBe('TEXTAREA')
+  expect(screen.getByRole('textbox', { name: /Name/ })).toHaveValue('Alice')
+  await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+  expect(parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value).fields[0].type).toBe('textarea')
+  await user.click(screen.getByRole('button', { name: 'Annuler' }))
+  expect(screen.getByRole('textbox', { name: /Name/ }).tagName).toBe('INPUT')
+  await user.click(screen.getByRole('button', { name: 'Rétablir' }))
+  expect(screen.getByRole('textbox', { name: /Name/ }).tagName).toBe('TEXTAREA')
+})
+
 test('adds a unique text field to a selected step and preserves conditional references through export', async () => {
   const user = userEvent.setup()
   render(<Builder initialSchema={{ fields: [
