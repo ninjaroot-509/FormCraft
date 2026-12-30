@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ComponentType } from 'react'
 
 export type FormSchema = {
   steps?: string[][]
@@ -17,7 +17,7 @@ export type TextFieldRenderProps = {
   'aria-invalid': boolean; 'aria-describedby'?: string
   onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void
 }
-export type FieldRenderers = Record<string, (props: TextFieldRenderProps) => ReactNode>
+export type FieldRenderers = Record<string, ComponentType<TextFieldRenderProps>>
 
 type Props = { renderers?: FieldRenderers; schema: FormSchema; initialValues?: Record<string, string>; steps?: string[][]; validateAsync?: (values: Record<string, string>, signal: AbortSignal) => Promise<Record<string, string>>; onSubmit: (values: Record<string, string>) => void }
 
@@ -119,10 +119,10 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit, re
           })
         },
       }
-      const renderer = renderers && Object.hasOwn(renderers, field.name) ? renderers[field.name] : undefined
+      const Renderer = renderers && Object.hasOwn(renderers, field.name) ? renderers[field.name] : undefined
       return <div key={field.name}>
         <label htmlFor={inputId}>{field.label}{field.required && ' *'}</label>
-        {renderer ? renderer(inputProps) : field.type === 'textarea' ? <textarea {...inputProps} /> : <input {...inputProps} />}
+        {Renderer ? <Renderer {...inputProps} /> : field.type === 'textarea' ? <textarea {...inputProps} /> : <input {...inputProps} />}
         {field.description && <p id={descriptionId}>{field.description}</p>}
         {errors.has(field.name) && <p id={errorId} role="alert">{errors.get(field.name)}</p>}
       </div>
