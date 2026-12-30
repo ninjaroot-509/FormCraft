@@ -6,6 +6,7 @@ const field = z.strictObject({
     .refine(name => !Object.hasOwn(Object.prototype, name), 'Reserved field name'),
   label: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(1000).optional(),
+  group: z.string().trim().min(1).max(200).optional(),
   type: z.enum(['text', 'textarea']).optional(),
   required: z.boolean().optional(),
   minLength: z.number().int().min(0).max(100_000).optional(),
@@ -18,6 +19,18 @@ const schema = z.strictObject({ fields: z.array(field).min(1).max(100), steps: z
   .refine(({ fields, steps }) => !steps || (steps.flat().length === fields.length &&
     fields.every((item, index) => steps.flat()[index] === item.name)),
     'Steps must contain every field exactly once in schema order')
+  .refine(({ fields, steps }) => {
+    const seen = new Map<string, number>()
+    let previous: string | undefined
+    return fields.every(item => {
+      const group = item.group
+      const step = steps ? steps.findIndex(names => names.includes(item.name)) : 0
+      const valid = !group || !seen.has(group) || (previous === group && seen.get(group) === step)
+      if (group) seen.set(group, step)
+      previous = group
+      return valid
+    })
+  }, 'Groups must be contiguous and contained within one step')
   .refine(({ fields }) => new Set(fields.map(item => item.name)).size === fields.length,
     'Field names must be unique')
   .refine(({ fields }) => fields.every((item, index) => !item.showWhen ||

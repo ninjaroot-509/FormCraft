@@ -361,3 +361,31 @@ test('does not invoke inherited renderer names', () => {
   render(<Form schema={{ fields: [{ name: 'toString', label: 'Field' }] }} renderers={{}} onSubmit={vi.fn()} />)
   expect(screen.getByRole('textbox', { name: 'Field' }).tagName).toBe('INPUT')
 })
+
+test('groups visible fields accessibly, keeps flat values and hides empty groups', async () => {
+  const user = userEvent.setup()
+  const submit = vi.fn()
+  render(<Form schema={{fields:[
+    {name:'choice',label:'Choice'},
+    {name:'first',label:'First',group:'Details',required:true,showWhen:{field:'choice',equals:'yes'}},
+    {name:'second',label:'Second',group:'Details',showWhen:{field:'choice',equals:'yes'}},
+    {name:'last',label:'Last'}
+  ],steps:[['choice','first','second'],['last']]}} onSubmit={submit}/>)
+  expect(screen.queryByRole('group',{name:'Details'})).not.toBeInTheDocument()
+  await user.type(screen.getByRole('textbox',{name:'Choice'}),'yes')
+  expect(screen.getByRole('group',{name:'Details'})).toBeInTheDocument()
+  await user.click(screen.getByRole('button',{name:'Suivant'}))
+  expect(screen.getByRole('textbox',{name:'First *'})).toHaveFocus()
+  expect(screen.getByRole('alert')).toHaveTextContent('Ce champ est requis.')
+  await user.type(screen.getByRole('textbox',{name:'First *'}),'A')
+  await user.type(screen.getByRole('textbox',{name:'Second'}),'B')
+  await user.click(screen.getByRole('button',{name:'Suivant'}))
+  expect(screen.queryByRole('group',{name:'Details'})).not.toBeInTheDocument()
+  await user.type(screen.getByRole('textbox',{name:'Last'}),'C')
+  await user.click(screen.getByRole('button',{name:'Envoyer'}))
+  expect(submit).toHaveBeenCalledWith({choice:'yes',first:'A',second:'B',last:'C'})
+})
+
+test('rejects group spanning a steps prop override', () => {
+  expect(() => render(<Form schema={{fields:[{name:'a',label:'A',group:'Group'},{name:'b',label:'B',group:'Group'}]}} steps={[[ 'a' ], [ 'b' ]]} onSubmit={vi.fn()}/>)).toThrow(/Groups must be contiguous/)
+})

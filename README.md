@@ -29,7 +29,7 @@ Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs texte et un
 
 La prop facultative `initialValues` initialise les valeurs au montage, par nom de champ. Elles déclenchent les conditions et sont validées à la soumission ; les champs masqués ou absents du schéma ne sont pas soumis. Modifier la prop ensuite ne remplace pas les saisies : remonter `Form` avec une nouvelle clé pour initialiser un autre formulaire.
 
-Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `src/schema.ts` avant de le transmettre à `Form` et gérer les exceptions pour informer l'utilisateur. L'import accepte uniquement les propriétés `name`, `label`, `description`, `type` (`text` ou `textarea`), `required`, `minLength`, `maxLength` et `showWhen`, refuse les propriétés inconnues et les noms réservés ou dupliqués, et limite la taille à 100 000 caractères et 100 champs. Les libellés sont affichés comme texte par React.
+Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `src/schema.ts` avant de le transmettre à `Form` et gérer les exceptions pour informer l'utilisateur. L'import accepte uniquement les propriétés `name`, `label`, `description`, `group`, `type` (`text` ou `textarea`), `required`, `minLength`, `maxLength` et `showWhen`, refuse les propriétés inconnues et les noms réservés ou dupliqués, et limite la taille à 100 000 caractères et 100 champs. Les libellés sont affichés comme texte par React.
 
 Une `description` facultative fournit une aide liée au champ ; elle reste accessible avec le message d'erreur lorsque la validation échoue.
 
@@ -70,3 +70,7 @@ Dans le constructeur, choisir « Nouvelle étape » lors de l’ajout d’un cha
 ### Rendu personnalisé local
 
 La prop facultative `renderers` associe un nom de champ à une fonction React locale, par exemple `renderers={{ name: props => <input {...props} /> }}`. Le contrôle doit transmettre toutes les propriétés reçues à un élément de saisie compatible afin de conserver les valeurs, la validation, le focus et les associations accessibles. Les champs sans entrée utilisent leur rendu natif. Les fonctions restent dans le code de l’application : elles ne font pas partie du JSON importé ou exporté.
+
+### Groupes visuels
+
+La propriété facultative `group` contient le libellé d’un groupe visuel. Des champs contigus portant le même libellé sont affichés dans un `fieldset` avec une `legend`. Un groupe doit rester contigu et dans une seule étape ; un groupe dont tous les champs sont masqués ne produit aucun élément. Les valeurs restent plates : il ne s’agit pas de données imbriquées. Le constructeur conserve les groupes importés et refuse les opérations qui rendraient leur ordre invalide.

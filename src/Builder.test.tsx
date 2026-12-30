@@ -275,3 +275,15 @@ test('appends a new step to an existing wizard', async () => {
   const imported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
   expect(imported.steps).toEqual([['first'], ['second'], ['third']])
 })
+
+test('preserves imported groups and rejects moves that split them', async () => {
+  const user = userEvent.setup()
+  const schema = {fields:[{name:'a',label:'A',group:'Details'},{name:'b',label:'B',group:'Details'},{name:'c',label:'C'}]}
+  render(<Builder initialSchema={schema}/>)
+  expect(screen.getByRole('group',{name:'Details'})).toBeInTheDocument()
+  await user.click(screen.getByRole('button',{name:'Descendre a'}))
+  await user.click(screen.getByRole('button',{name:'Descendre a'}))
+  expect(screen.getByRole('status',{name:'Déplacement des champs'})).toHaveTextContent('Déplacement impossible')
+  await user.click(screen.getByRole('button',{name:'Exporter le schéma'}))
+  expect(parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value).fields).toEqual([schema.fields[1],schema.fields[0],schema.fields[2]])
+})
