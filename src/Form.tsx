@@ -2,12 +2,13 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, t
 
 export type FormSchema = {
   steps?: string[][]
-  fields: { name: string; label: string; description?: string; group?: string; type?: 'text' | 'textarea'; required?: boolean; minLength?: number; maxLength?: number; showWhen?: { field: string; equals: string } }[]
+  fields: { name: string; label: string; description?: string; group?: string; type?: 'text' | 'textarea' | 'select'; options?: { value: string; label: string }[]; required?: boolean; minLength?: number; maxLength?: number; showWhen?: { field: string; equals: string } }[]
 }
 
 function fieldError(field: FormSchema['fields'][number], value: string): string | undefined {
   if (field.required && !value.trim()) return 'Ce champ est requis.'
   if (value.length === 0) return undefined
+  if (field.type === 'select' && !field.options?.some(option => option.value === value)) return 'Choix invalide.'
   if (field.minLength !== undefined && value.length < field.minLength) return `Minimum : ${field.minLength} caractères.`
   if (field.maxLength !== undefined && value.length > field.maxLength) return `Maximum : ${field.maxLength} caractères.`
 }
@@ -120,7 +121,7 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit, re
         id: inputId, name: field.name, value: values.get(field.name) ?? '', required: field.required,
         minLength: field.minLength, maxLength: field.maxLength,
         'aria-invalid': errors.has(field.name), 'aria-describedby': describedBy,
-        onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
           invalidate()
           const value = event.target.value
           setValues(previous => new Map(previous).set(field.name, value))
@@ -135,9 +136,10 @@ export function Form({ schema, initialValues, steps, validateAsync, onSubmit, re
         },
       }
       const Renderer = renderers && Object.hasOwn(renderers, field.name) ? renderers[field.name] : undefined
+      const { minLength: _minLength, maxLength: _maxLength, ...selectProps } = inputProps
       return <div key={field.name}>
         <label htmlFor={inputId}>{field.label}{field.required && ' *'}</label>
-        {Renderer ? <Renderer {...inputProps} /> : field.type === 'textarea' ? <textarea {...inputProps} /> : <input {...inputProps} />}
+        {Renderer ? <Renderer {...inputProps} /> : field.type === 'textarea' ? <textarea {...inputProps} /> : field.type === 'select' ? <select {...selectProps}><option value="">Choisir une option</option>{field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <input {...inputProps} />}
         {field.description && <p id={descriptionId}>{field.description}</p>}
         {errors.has(field.name) && <p id={errorId} role="alert">{errors.get(field.name)}</p>}
       </div>

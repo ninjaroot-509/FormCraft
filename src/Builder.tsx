@@ -67,11 +67,14 @@ export function Builder({ initialSchema }: Props) {
   const newNameInput = useRef<HTMLInputElement>(null)
   const focusAfterRemoval = useRef(false)
   const renameInputs = useRef(new Map<string, HTMLInputElement>())
+  const optionInputs = useRef(new Map<string, HTMLInputElement>())
+  const focusAfterOptionChange = useRef<{ field: string; index: number } | null>(null)
   const focusAfterRename = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (focusAfterGroupRemoval.current) { focusAfterGroupRemoval.current = false; groupLegendInput.current?.focus() }
     if (focusAfterRemoval.current) { focusAfterRemoval.current = false; newNameInput.current?.focus() }
     if (focusAfterRename.current !== null) { renameInputs.current.get(focusAfterRename.current)?.focus(); focusAfterRename.current = null }
+    if (focusAfterOptionChange.current) { const target = focusAfterOptionChange.current; focusAfterOptionChange.current = null; optionInputs.current.get(`${target.field}:${target.index}`)?.focus() }
   }, [schema])
 
   function update(index: number, change: Partial<FormSchema['fields'][number]>) {
@@ -228,10 +231,52 @@ export function Builder({ initialSchema }: Props) {
       <label>Libellé <input value={field.label} aria-invalid={!field.label.trim() || field.label.trim().length > 200} aria-describedby={!field.label.trim() || field.label.trim().length > 200 ? `${labelErrorPrefix}-label-${index}` : undefined} onChange={event => update(index, { label: event.target.value })} /></label>
       {(!field.label.trim() || field.label.trim().length > 200) && <p id={`${labelErrorPrefix}-label-${index}`}>Le libellé doit contenir entre 1 et 200 caractères hors espaces autour.</p>}
       <label>Texte d’aide facultatif <textarea maxLength={1000} value={field.description ?? ''} onChange={event => update(index, { description: event.target.value.trim() ? event.target.value : undefined })} /></label>
-      <label>Type de champ <select value={field.type ?? 'text'} onChange={event => update(index, { type: event.target.value as 'text' | 'textarea' })}>
+      <label>Type de champ <select value={field.type ?? 'text'} onChange={event => {
+        const type = event.target.value as 'text' | 'textarea' | 'select'
+        if (type === 'select') update(index, { type, options: [{ value: 'option1', label: 'Option 1' }] })
+        else update(index, { type, options: undefined })
+        if (type === 'select' || field.type === 'select') setPreviewVersion(previous => previous + 1)
+      }}>
         <option value="text">Texte sur une ligne</option>
         <option value="textarea">Texte sur plusieurs lignes</option>
+        <option value="select">Liste de choix</option>
       </select></label>
+      {field.type === 'select' && <fieldset>
+        <legend>Options</legend>
+        <p>Changer le type retire les options du schéma ; Annuler permet de les restaurer. Modifier une valeur, ajouter ou supprimer une option réinitialise l’aperçu.</p>
+        {(field.options ?? []).map((option, optionIndex) => {
+          const duplicate = field.options?.some((other, otherIndex) => otherIndex !== optionIndex && other.value === option.value)
+          const invalidValue = !option.value || option.value.trim() !== option.value || option.value.length > 200 || duplicate
+          const invalidLabel = !option.label.trim() || option.label.trim().length > 200
+          const optionErrorId = `${labelErrorPrefix}-option-${index}-${optionIndex}`
+          return <fieldset key={optionIndex}>
+            <legend>Option {optionIndex + 1}</legend>
+            <label>Valeur <input ref={element => { const key = `${field.name}:${optionIndex}`; if (element) optionInputs.current.set(key, element); else optionInputs.current.delete(key) }} maxLength={200} value={option.value} aria-invalid={!!invalidValue} aria-describedby={invalidValue ? optionErrorId : undefined} onChange={event => {
+              const value = event.target.value
+              update(index, { options: field.options?.map((item, i) => i === optionIndex ? { ...item, value } : item) })
+              setPreviewVersion(previous => previous + 1)
+            }} /></label>
+            <label>Libellé <input maxLength={200} value={option.label} aria-invalid={invalidLabel} aria-describedby={invalidLabel ? optionErrorId : undefined} onChange={event => {
+              const label = event.target.value
+              update(index, { options: field.options?.map((item, i) => i === optionIndex ? { ...item, label } : item) })
+            }} /></label>
+            {(invalidValue || invalidLabel) && <p id={optionErrorId}>Valeur unique sans espaces autour et libellé non vide requis.</p>}
+            <button type="button" disabled={(field.options?.length ?? 0) <= 1} onClick={() => {
+              focusAfterOptionChange.current = { field: field.name, index: Math.max(0, optionIndex - 1) }
+              update(index, { options: field.options?.filter((_, i) => i !== optionIndex) })
+              setPreviewVersion(previous => previous + 1)
+            }}>Supprimer l’option {optionIndex + 1}</button>
+          </fieldset>
+        })}
+        <button type="button" disabled={(field.options?.length ?? 0) >= 100} onClick={() => {
+          const options = field.options ?? []
+          let suffix = 1
+          while (options.some(option => option.value === `option${suffix}`)) suffix++
+          focusAfterOptionChange.current = { field: field.name, index: options.length }
+          update(index, { options: [...options, { value: `option${suffix}`, label: `Option ${suffix}` }] })
+          setPreviewVersion(previous => previous + 1)
+        }}>Ajouter une option</button>
+      </fieldset>}
       <label><input type="checkbox" checked={field.required ?? false} onChange={event => update(index, { required: event.target.checked })} /> Champ requis</label>
       <label>Afficher si <select value={field.showWhen?.field ?? ''} onChange={event => {
         const source = event.target.value

@@ -143,3 +143,20 @@ test('validates and roundtrips contiguous groups within one step', () => {
   expect(() => parseFormSchema(JSON.stringify({fields:[{name:'a',label:'A',group:'X'},{name:'b',label:'B',group:'X'}],steps:[['a'],['b']]}))).toThrow()
   expect(() => parseFormSchema(JSON.stringify({fields:[{name:'a',label:'A',group:{legend:'X'}}]}))).toThrow()
 })
+
+test('round-trips select options and rejects malformed choice fields', () => {
+  const original = { fields: [{ name: 'country', label: 'Country', type: 'select' as const, required: true, options: [{ value: 'ht', label: 'Haïti' }, { value: 'jm', label: 'Jamaica' }] }] }
+  expect(parseFormSchema(exportFormSchema(original))).toEqual(original)
+  for (const field of [
+    { name: 'x', label: 'X', type: 'select' },
+    { name: 'x', label: 'X', type: 'select', options: [] },
+    { name: 'x', label: 'X', type: 'select', options: [{ value: '', label: 'Empty' }] },
+    { name: 'x', label: 'X', type: 'select', options: [{ value: ' x ', label: 'Whitespace' }] },
+    { name: 'x', label: 'X', type: 'select', options: [{ value: 'x', label: '   ' }] },
+    { name: 'x', label: 'X', type: 'select', options: [{ value: 'x'.repeat(201), label: 'X' }] },
+    { name: 'x', label: 'X', type: 'select', options: Array.from({ length: 101 }, (_, i) => ({ value: `v${i}`, label: 'X' })) },
+    { name: 'x', label: 'X', type: 'select', options: [{ value: 'x', label: 'X' }, { value: 'x', label: 'Duplicate' }] },
+    { name: 'x', label: 'X', type: 'select', options: [{ value: 'x', label: 'X', extra: true }] },
+    { name: 'x', label: 'X', type: 'text', options: [{ value: 'x', label: 'X' }] },
+  ]) expect(() => parseFormSchema(JSON.stringify({ fields: [field] }))).toThrow()
+})
