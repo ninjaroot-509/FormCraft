@@ -26,6 +26,19 @@ function historyReducer(state: History, action: HistoryAction): History {
   return { present: next, lastValid: next, past: state.lastValid ? [...state.past, state.lastValid].slice(-HISTORY_LIMIT) : state.past, future: state.future.slice(1) }
 }
 
+type IconName = 'undo' | 'redo' | 'up' | 'down' | 'delete' | 'grip'
+function Icon({ name }: { name: IconName }) {
+  const paths: Record<IconName, string> = {
+    undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2',
+    redo: 'm15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h2',
+    up: 'M12 19V5m-6 6 6-6 6 6',
+    down: 'M12 5v14m-6-6 6 6 6-6',
+    delete: 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5',
+    grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
+  }
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === 'grip' ? 3.5 : 1.8} strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>
+}
+
 type Props = { initialSchema: FormSchema }
 
 export function Builder({ initialSchema }: Props) {
@@ -279,12 +292,12 @@ export function Builder({ initialSchema }: Props) {
   return <section aria-label="Constructeur de formulaire" className="workspace">
     <div className="editor">
     <div className="editor-heading"><div><h2>Modifier les champs</h2><p>Glissez les champs ou utilisez les boutons pour changer leur ordre.</p></div>
-    <div className="history-actions"><button type="button" disabled={!hasDraft && history.past.length === 0} onClick={() => travel('undo')}>Annuler</button>
-    <button type="button" disabled={hasDraft || history.future.length === 0} onClick={() => travel('redo')}>Rétablir</button></div></div>
+    <div className="history-actions"><button type="button" className="icon-button" aria-label="Annuler" title="Annuler" disabled={!hasDraft && history.past.length === 0} onClick={() => travel('undo')}><Icon name="undo" /></button>
+    <button type="button" className="icon-button" aria-label="Rétablir" title="Rétablir" disabled={hasDraft || history.future.length === 0} onClick={() => travel('redo')}><Icon name="redo" /></button></div></div>
     <p role="status" aria-label="Déplacement des champs" aria-live="polite" className="move-status">{moveStatus}</p>
     <div className="field-list" ref={fieldListRef}>
     {schema.fields.map((field, index) => <fieldset key={field.name} data-field-name={field.name} className={`field-card${dragging?.source === field.name ? ' is-dragging' : ''}${dragging?.target === field.name && dragging.source !== field.name ? ' is-drop-target' : ''}`}>
-      <legend><span className="field-legend"><span>{field.name}</span><span aria-hidden="true" className="drag-handle" onPointerDown={event => startDrag(event, field.name)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag} title="Glisser pour réordonner">⠿ <span>Glisser</span></span></span></legend>
+      <legend><span className="field-legend"><span>{field.name}</span><span aria-hidden="true" className="drag-handle" onPointerDown={event => startDrag(event, field.name)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag} title="Glisser pour réordonner"><Icon name="grip" /></span></span></legend>
       <label>Nouveau nom <input ref={element => { if (element) renameInputs.current.set(field.name, element); else renameInputs.current.delete(field.name) }} value={renameDrafts.get(field.name) ?? field.name} onChange={event => {
         const value = event.target.value
         setRenameDrafts(previous => new Map(previous).set(field.name, value))
@@ -352,9 +365,9 @@ export function Builder({ initialSchema }: Props) {
         update(index, { showWhen: { field: field.showWhen!.field, equals: event.target.value } })
         setPreviewVersion(previous => previous + 1)
       }} /></label>}
-      <div className="field-actions"><button type="button" onClick={() => moveField(index, -1)}>Monter {field.name}</button>
-      <button type="button" onClick={() => moveField(index, 1)}>Descendre {field.name}</button>
-      <button type="button" onClick={() => removeField(field.name)}>Supprimer {field.name}</button></div>
+      <div className="field-actions"><button type="button" className="icon-button" aria-label={`Monter ${field.name}`} title={`Monter ${field.name}`} onClick={() => moveField(index, -1)}><Icon name="up" /></button>
+      <button type="button" className="icon-button" aria-label={`Descendre ${field.name}`} title={`Descendre ${field.name}`} onClick={() => moveField(index, 1)}><Icon name="down" /></button>
+      <button type="button" className="icon-button delete-button" aria-label={`Supprimer ${field.name}`} title={`Supprimer ${field.name}`} onClick={() => removeField(field.name)}><Icon name="delete" /></button></div>
     </fieldset>)}
     </div>
     <fieldset>
