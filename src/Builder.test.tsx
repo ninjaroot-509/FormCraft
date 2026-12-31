@@ -520,3 +520,40 @@ test('keeps length constraints when changing to select and restores options thro
   await user.click(screen.getByRole('button', { name: 'Annuler' }))
   expect(within(editor).getByRole('group', { name: 'Option 1' })).toBeInTheDocument()
 })
+
+test('dragging reorders fields and steps; a cross-step drop is rejected', async () => {
+  const originalPointerEvent = window.PointerEvent
+  const originalElementFromPoint = document.elementFromPoint
+  const originalCapture = HTMLElement.prototype.setPointerCapture
+  Object.defineProperty(window, 'PointerEvent', { configurable: true, value: MouseEvent })
+  Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => {} })
+  let target: Element | null = null
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => target })
+  try {
+    const user = userEvent.setup()
+    const { container } = render(<Builder initialSchema={{ fields: [
+      { name: 'first', label: 'First' }, { name: 'second', label: 'Second' }, { name: 'third', label: 'Third' },
+    ], steps: [['first', 'second'], ['third']] }} />)
+    const drag = (source: string, destination: string) => {
+      const handle = container.querySelector(`[data-field-name="${source}"] .drag-handle`)!
+      target = container.querySelector(`[data-field-name="${destination}"]`)
+      fireEvent.pointerDown(handle, { button: 0, clientX: 10, clientY: 100 })
+      fireEvent.pointerMove(handle, { clientX: 20, clientY: 110 })
+      fireEvent.pointerUp(handle, { clientX: 20, clientY: 110 })
+    }
+    drag('first', 'second')
+    await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+    let exported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+    expect(exported.fields.map(field => field.name)).toEqual(['second', 'first', 'third'])
+    expect(exported.steps).toEqual([['second', 'first'], ['third']])
+    drag('first', 'third')
+    expect(screen.getByRole('status', { name: 'Déplacement des champs' })).toHaveTextContent('limite de l’étape')
+    await user.click(screen.getByRole('button', { name: 'Exporter le schéma' }))
+    exported = parseFormSchema((screen.getByLabelText('Schéma JSON') as HTMLTextAreaElement).value)
+    expect(exported.fields.map(field => field.name)).toEqual(['second', 'first', 'third'])
+  } finally {
+    Object.defineProperty(window, 'PointerEvent', { configurable: true, value: originalPointerEvent })
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: originalElementFromPoint })
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: originalCapture })
+  }
+})

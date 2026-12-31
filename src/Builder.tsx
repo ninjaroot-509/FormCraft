@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
 import { Form, type FormSchema } from './Form'
 import { exportFormSchema, parseFormSchema } from './schema'
 
@@ -51,6 +51,11 @@ export function Builder({ initialSchema }: Props) {
   const [addError, setAddError] = useState('')
   const [removeError, setRemoveError] = useState('')
   const [moveStatus, setMoveStatus] = useState('')
+  const [dragging, setDragging] = useState<{ source: string; target?: string } | null>(null)
+  const fieldListRef = useRef<HTMLDivElement>(null)
+  const scrollFrame = useRef<number | null>(null)
+  const dragSession = useRef<{ source: string; pointerId: number; startX: number; startY: number; started: boolean; x?: number; y?: number; target?: string } | null>(null)
+  useLayoutEffect(() => () => { if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current); dragSession.current = null }, [])
   const [renameDrafts, setRenameDrafts] = useState<Map<string, string>>(() => new Map())
   const [renameError, setRenameError] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
@@ -163,18 +168,20 @@ export function Builder({ initialSchema }: Props) {
     } catch { setGroupStatus('Suppression impossible : le schéma est invalide.') }
   }
 
-  function moveField(index: number, direction: -1 | 1) {
-    const target = index + direction
+  function moveFieldTo(index: number, target: number) {
     const field = schema.fields[index]
     const other = schema.fields[target]
+    if (!field) return
     const group = schema.steps?.find(step => step.includes(field.name))
     if (!other || (schema.steps && (!group || !group.includes(other.name)))) {
       setMoveStatus(`Déplacement impossible pour ${field.name} : limite de l’étape.`)
       return
     }
+    if (index === target) return
     const fields = [...schema.fields]
-    ;[fields[index], fields[target]] = [fields[target], fields[index]]
-    const steps = schema.steps?.map(step => step === group ? step.map(name => name === field.name ? other.name : name === other.name ? field.name : name) : [...step])
+    fields.splice(index, 1)
+    fields.splice(target, 0, field)
+    const steps = schema.steps?.map(step => step === group ? fields.filter(item => step.includes(item.name)).map(item => item.name) : [...step])
     const next = { ...schema, fields, ...(steps ? { steps } : {}) }
     try {
       exportFormSchema(next)
@@ -182,6 +189,59 @@ export function Builder({ initialSchema }: Props) {
       setExported(''); setError(''); setSubmitted(false); setPreviewVersion(previous => previous + 1)
     } catch { setMoveStatus(`Déplacement impossible pour ${field.name} : ordre ou schéma invalide.`) }
   }
+
+  function moveField(index: number, direction: -1 | 1) { moveFieldTo(index, index + direction) }
+
+  function fieldAt(x: number, y: number) {
+    const element = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-field-name]')
+    return element && fieldListRef.current?.contains(element) ? element.dataset.fieldName : undefined
+  }
+
+  function startDrag(event: PointerEvent<HTMLSpanElement>, source: string) {
+    if (event.button !== 0 || schema.fields.length < 2) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragSession.current = { source, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, started: false }
+  }
+
+  function scrollDrag() {
+    const session = dragSession.current
+    if (!session?.started || session.x === undefined || session.y === undefined) { scrollFrame.current = null; return }
+    const delta = session.y < 70 ? -12 : session.y > window.innerHeight - 70 ? 12 : 0
+    if (!delta) { scrollFrame.current = null; return }
+    const before = window.scrollY
+    window.scrollBy(0, delta)
+    session.target = fieldAt(session.x, session.y)
+    setDragging({ source: session.source, target: session.target })
+    scrollFrame.current = window.scrollY === before ? null : requestAnimationFrame(scrollDrag)
+  }
+
+  function moveDrag(event: PointerEvent<HTMLSpanElement>) {
+    const session = dragSession.current
+    if (!session || event.pointerId !== session.pointerId) return
+    if (!session.started && Math.hypot(event.clientX - session.startX, event.clientY - session.startY) < 6) return
+    session.started = true
+    session.x = event.clientX; session.y = event.clientY
+    if (scrollFrame.current === null) scrollFrame.current = requestAnimationFrame(scrollDrag)
+    session.target = fieldAt(event.clientX, event.clientY)
+    setDragging({ source: session.source, target: session.target })
+  }
+
+  function endDrag(event: PointerEvent<HTMLSpanElement>) {
+    const session = dragSession.current
+    if (!session || event.pointerId !== session.pointerId) return
+    dragSession.current = null
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current)
+    scrollFrame.current = null
+    setDragging(null)
+    session.target = fieldAt(event.clientX, event.clientY)
+    if (!session.started || !session.target) return
+    const source = schema.fields.findIndex(field => field.name === session.source)
+    const target = schema.fields.findIndex(field => field.name === session.target)
+    if (source >= 0 && target >= 0) moveFieldTo(source, target)
+  }
+
+  function cancelDrag() { dragSession.current = null; if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current); scrollFrame.current = null; setDragging(null) }
 
   let validSchema: FormSchema | undefined
   try { validSchema = parseFormSchema(exportFormSchema(schema)) } catch { /* Draft can be incomplete while editing. */ }
@@ -218,11 +278,13 @@ export function Builder({ initialSchema }: Props) {
 
   return <section aria-label="Constructeur de formulaire" className="workspace">
     <div className="editor">
-    <h2>Modifier les champs</h2>
-    <button type="button" disabled={!hasDraft && history.past.length === 0} onClick={() => travel('undo')}>Annuler</button>
-    <button type="button" disabled={hasDraft || history.future.length === 0} onClick={() => travel('redo')}>Rétablir</button>
-    {schema.fields.map((field, index) => <fieldset key={field.name}>
-      <legend>{field.name}</legend>
+    <div className="editor-heading"><div><h2>Modifier les champs</h2><p>Glissez les champs ou utilisez les boutons pour changer leur ordre.</p></div>
+    <div className="history-actions"><button type="button" disabled={!hasDraft && history.past.length === 0} onClick={() => travel('undo')}>Annuler</button>
+    <button type="button" disabled={hasDraft || history.future.length === 0} onClick={() => travel('redo')}>Rétablir</button></div></div>
+    <p role="status" aria-label="Déplacement des champs" aria-live="polite" className="move-status">{moveStatus}</p>
+    <div className="field-list" ref={fieldListRef}>
+    {schema.fields.map((field, index) => <fieldset key={field.name} data-field-name={field.name} className={`field-card${dragging?.source === field.name ? ' is-dragging' : ''}${dragging?.target === field.name && dragging.source !== field.name ? ' is-drop-target' : ''}`}>
+      <legend><span className="field-legend"><span>{field.name}</span><span aria-hidden="true" className="drag-handle" onPointerDown={event => startDrag(event, field.name)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag} title="Glisser pour réordonner">⠿ <span>Glisser</span></span></span></legend>
       <label>Nouveau nom <input ref={element => { if (element) renameInputs.current.set(field.name, element); else renameInputs.current.delete(field.name) }} value={renameDrafts.get(field.name) ?? field.name} onChange={event => {
         const value = event.target.value
         setRenameDrafts(previous => new Map(previous).set(field.name, value))
@@ -241,7 +303,7 @@ export function Builder({ initialSchema }: Props) {
         <option value="textarea">Texte sur plusieurs lignes</option>
         <option value="select">Liste de choix</option>
       </select></label>
-      {field.type === 'select' && <fieldset>
+      {field.type === 'select' && <fieldset className="option-editor">
         <legend>Options</legend>
         <p>Changer le type retire les options du schéma ; Annuler permet de les restaurer. Modifier une valeur, ajouter ou supprimer une option réinitialise l’aperçu.</p>
         {(field.options ?? []).map((option, optionIndex) => {
@@ -249,7 +311,7 @@ export function Builder({ initialSchema }: Props) {
           const invalidValue = !option.value || option.value.trim() !== option.value || option.value.length > 200 || duplicate
           const invalidLabel = !option.label.trim() || option.label.trim().length > 200
           const optionErrorId = `${labelErrorPrefix}-option-${index}-${optionIndex}`
-          return <fieldset key={optionIndex}>
+          return <fieldset key={optionIndex} className="option-card">
             <legend>Option {optionIndex + 1}</legend>
             <label>Valeur <input ref={element => { const key = `${field.name}:${optionIndex}`; if (element) optionInputs.current.set(key, element); else optionInputs.current.delete(key) }} maxLength={200} value={option.value} aria-invalid={!!invalidValue} aria-describedby={invalidValue ? optionErrorId : undefined} onChange={event => {
               const value = event.target.value
@@ -290,10 +352,11 @@ export function Builder({ initialSchema }: Props) {
         update(index, { showWhen: { field: field.showWhen!.field, equals: event.target.value } })
         setPreviewVersion(previous => previous + 1)
       }} /></label>}
-      <button type="button" onClick={() => moveField(index, -1)}>Monter {field.name}</button>
+      <div className="field-actions"><button type="button" onClick={() => moveField(index, -1)}>Monter {field.name}</button>
       <button type="button" onClick={() => moveField(index, 1)}>Descendre {field.name}</button>
-      <button type="button" onClick={() => removeField(field.name)}>Supprimer {field.name}</button>
+      <button type="button" onClick={() => removeField(field.name)}>Supprimer {field.name}</button></div>
     </fieldset>)}
+    </div>
     <fieldset>
       <legend>Groupes visuels</legend>
       <label>Légende du groupe <input ref={groupLegendInput} value={groupLegend} onChange={event => setGroupLegend(event.target.value)} /></label>
@@ -303,7 +366,6 @@ export function Builder({ initialSchema }: Props) {
       {[...new Set(schema.fields.map(field => field.group).filter((group): group is string => Boolean(group)))].map(group => <button key={group} type="button" onClick={() => removeGroup(group)}>Supprimer le groupe {group}</button>)}
       <p role="status" aria-live="polite">{groupStatus}</p>
     </fieldset>
-    <p role="status" aria-label="Déplacement des champs" aria-live="polite">{moveStatus}</p>
     {renameError && <p role="alert">{renameError}</p>}
     {removeError && <p role="alert">{removeError}</p>}
     <fieldset>
@@ -341,7 +403,7 @@ export function Builder({ initialSchema }: Props) {
     {exported && <label>Schéma JSON <textarea readOnly value={exported} /></label>}
     </div>
     <aside className="preview" aria-labelledby={previewTitleId} tabIndex={0}>
-    <h2 id={previewTitleId}>Aperçu</h2>
+    <div className="preview-heading"><h2 id={previewTitleId}>Aperçu</h2><p>Testez votre formulaire en direct.</p></div>
     {validSchema ? <Form key={previewVersion} schema={validSchema} onSubmit={() => setSubmitted(true)} /> : <p>Complétez les champs pour afficher l’aperçu.</p>}
     {submitted && <p role="status">Formulaire soumis dans l’aperçu.</p>}
     </aside>

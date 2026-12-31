@@ -90,3 +90,5 @@ Le constructeur permet de coller un schéma JSON puis de prévisualiser les cham
 ### Projection de valeurs imbriquées
 
 `projectValues(values, mappings)` dans `src/projectValues.ts` est un adaptateur local facultatif à appeler dans `onSubmit` après validation : `projectValues(values, [{ field: 'name', path: ['person', 'name'] }])`. Chaque chemin est un tableau de clés explicites ; les champs non mappés ou absents (notamment masqués) sont omis. Les chemins vides, trop profonds, en collision ou contenant des clés réservées sont refusés, même si le champ correspondant est absent. Le formulaire continue de transmettre des valeurs plates par défaut ; cette projection ne modifie pas le schéma JSON.
+
+Dans le constructeur, utilisez la poignée « Glisser » pour réordonner les champs à la souris ou au toucher. Les boutons Monter et Descendre restent disponibles au clavier. Les déplacements respectent les étapes, les groupes et les conditions ; un déplacement invalide est annoncé et annulé.
