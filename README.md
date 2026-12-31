@@ -1,6 +1,6 @@
 # FormCraft
 
-Moteur de formulaires en développement sous licence MIT. Le MVP prend en charge les champs texte et la validation des champs requis.
+Moteur de formulaires en développement sous licence MIT. Le MVP prend en charge les champs texte, les listes de choix et la validation des champs requis.
 
 ## Plan de travail
 
@@ -25,13 +25,15 @@ npm ci
 npm run dev
 ```
 
-Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs texte et une fonction `onSubmit`. Par défaut, un champ est sur une ligne ; `type: 'textarea'` permet une réponse sur plusieurs lignes. Les champs marqués `required` refusent les valeurs vides ou composées uniquement d'espaces. Les valeurs valides sont transmises à la fonction de soumission. L'exemple dans `src/main.tsx` montre son utilisation.
+Le composant `Form` dans `src/Form.tsx` reçoit un schéma de champs et une fonction `onSubmit`. Par défaut, un champ est sur une ligne ; `type: 'textarea'` permet une réponse sur plusieurs lignes ; `type: 'select'` affiche une liste de choix native. Les champs marqués `required` refusent les valeurs vides ou composées uniquement d'espaces. Les valeurs valides sont transmises à la fonction de soumission. L'exemple dans `src/main.tsx` montre son utilisation.
 
 La prop facultative `initialValues` initialise les valeurs au montage, par nom de champ. Elles déclenchent les conditions et sont validées à la soumission ; les champs masqués ou absents du schéma ne sont pas soumis. Modifier la prop ensuite ne remplace pas les saisies : remonter `Form` avec une nouvelle clé pour initialiser un autre formulaire.
 
-Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `src/schema.ts` avant de le transmettre à `Form` et gérer les exceptions pour informer l'utilisateur. L'import accepte uniquement les propriétés `name`, `label`, `description`, `group`, `type` (`text` ou `textarea`), `required`, `minLength`, `maxLength` et `showWhen`, refuse les propriétés inconnues et les noms réservés ou dupliqués, et limite la taille à 100 000 caractères et 100 champs. Les libellés sont affichés comme texte par React.
+Pour importer un schéma JSON externe, utiliser `parseFormSchema(json)` depuis `src/schema.ts` avant de le transmettre à `Form` et gérer les exceptions pour informer l'utilisateur. L'import accepte uniquement les propriétés `name`, `label`, `description`, `group`, `type` (`text`, `textarea` ou `select`), `options`, `required`, `minLength`, `maxLength` et `showWhen`, refuse les propriétés inconnues et les noms réservés ou dupliqués, et limite la taille à 100 000 caractères et 100 champs. Les libellés sont affichés comme texte par React.
 
 Une `description` facultative fournit une aide liée au champ ; elle reste accessible avec le message d'erreur lorsque la validation échoue.
+
+Un champ `select` fournit `options: [{ value: 'ht', label: 'Haïti' }, { value: 'jm', label: 'Jamaica' }]` : entre 1 et 100 options aux valeurs uniques non vides, sans espaces autour, avec des libellés non vides (200 caractères maximum chacun). La valeur vide représente l'absence de choix ; une valeur initiale qui ne correspond à aucune option est refusée à la soumission. Les conditions `showWhen` comparent la valeur de l'option. Les éventuelles limites de longueur s'appliquent à la valeur sélectionnée, comme pour les autres champs.
 
 Les bornes facultatives `minLength` et `maxLength` comptent les unités UTF-16, comme les attributs HTML correspondants. Une valeur facultative vide reste valide ; les bornes s'appliquent aux valeurs non vides. La borne minimale ne peut pas dépasser la maximale.
 
@@ -59,7 +61,7 @@ Chaque champ peut recevoir un texte d’aide facultatif de 1 000 caractères au 
 
 Le constructeur ajoute également des champs texte avec un nom unique valide et un libellé. Pour un schéma à étapes, choisir l’étape : le champ est inséré à sa fin sans modifier les références existantes.
 
-Pour chaque champ, « Type de champ » choisit un texte sur une ligne ou sur plusieurs lignes. Le choix est reflété dans l’aperçu et conservé dans le schéma exporté ; les réponses déjà saisies dans l’aperçu sont conservées.
+Pour chaque champ, « Type de champ » choisit un texte sur une ligne, sur plusieurs lignes ou une liste de choix. Le constructeur ajoute, modifie et supprime les options de la liste ; il refuse les valeurs vides ou dupliquées. Changer vers un autre type retire les options du schéma, et Annuler les restaure. Le choix est reflété dans l’aperçu et conservé dans le schéma exporté. Les réponses de l’aperçu sont conservées entre les types texte, mais réinitialisées lors du passage vers ou depuis une liste, ou lors de l’ajout, la suppression ou la modification d’une valeur d’option.
 
 La suppression est refusée lorsqu’un champ est référencé par `showWhen`, ou si elle laisserait un formulaire ou une étape invalide. Une suppression valide réinitialise l’aperçu.
 
@@ -88,3 +90,5 @@ Le constructeur permet de coller un schéma JSON puis de prévisualiser les cham
 ### Projection de valeurs imbriquées
 
 `projectValues(values, mappings)` dans `src/projectValues.ts` est un adaptateur local facultatif à appeler dans `onSubmit` après validation : `projectValues(values, [{ field: 'name', path: ['person', 'name'] }])`. Chaque chemin est un tableau de clés explicites ; les champs non mappés ou absents (notamment masqués) sont omis. Les chemins vides, trop profonds, en collision ou contenant des clés réservées sont refusés, même si le champ correspondant est absent. Le formulaire continue de transmettre des valeurs plates par défaut ; cette projection ne modifie pas le schéma JSON.
+
+Dans le constructeur, utilisez la poignée « Glisser » pour réordonner les champs à la souris ou au toucher. Les boutons Monter et Descendre restent disponibles au clavier. Les déplacements respectent les étapes, les groupes et les conditions ; un déplacement invalide est annoncé et annulé.

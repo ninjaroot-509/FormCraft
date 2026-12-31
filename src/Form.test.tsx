@@ -389,3 +389,69 @@ test('groups visible fields accessibly, keeps flat values and hides empty groups
 test('rejects group spanning a steps prop override', () => {
   expect(() => render(<Form schema={{fields:[{name:'a',label:'A',group:'Group'},{name:'b',label:'B',group:'Group'}]}} steps={[[ 'a' ], [ 'b' ]]} onSubmit={vi.fn()}/>)).toThrow(/Groups must be contiguous/)
 })
+
+test('validates and submits a required select while driving conditional fields', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [
+    { name: 'country', label: 'Country', type: 'select', required: true, description: 'Choose a country', options: [{ value: 'ht', label: 'Haïti' }, { value: 'jm', label: 'Jamaica' }] },
+    { name: 'detail', label: 'Detail', required: true, showWhen: { field: 'country', equals: 'ht' } },
+  ] }} onSubmit={onSubmit} />)
+  const choice = screen.getByRole('combobox', { name: /country/i })
+  expect(choice).toHaveAccessibleDescription('Choose a country')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(choice).toHaveAccessibleDescription('Choose a country Ce champ est requis.')
+  await user.selectOptions(choice, 'ht')
+  await user.type(screen.getByRole('textbox', { name: /detail/i }), 'Port-au-Prince')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ country: 'ht', detail: 'Port-au-Prince' })
+  await user.selectOptions(choice, 'jm')
+  expect(screen.queryByRole('textbox', { name: /detail/i })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ country: 'jm' })
+})
+
+test('rejects an initial select value absent from its options', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [{ name: 'country', label: 'Country', type: 'select', options: [{ value: 'ht', label: 'Haïti' }] }] }} initialValues={{ country: 'unknown' }} onSubmit={onSubmit} />)
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('Choix invalide')
+  expect(screen.getByRole('combobox', { name: 'Country' })).toHaveFocus()
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Country' }), 'ht')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ country: 'ht' })
+})
+
+test('applies length limits to selected values and supports optional empty choices', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [{ name: 'choice', label: 'Choice', type: 'select', minLength: 3, options: [{ value: 'ab', label: 'Short' }, { value: 'abc', label: 'Long' }] }] }} onSubmit={onSubmit} />)
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ choice: '' })
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choice' }), 'ab')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Minimum : 3')
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choice' }), 'abc')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenLastCalledWith({ choice: 'abc' })
+})
+
+test('passes a selected value to async validation before advancing a wizard', async () => {
+  const user = userEvent.setup()
+  const validateAsync = vi.fn(async () => ({}))
+  const onSubmit = vi.fn()
+  render(<Form schema={{ fields: [
+    { name: 'country', label: 'Country', type: 'select', required: true, options: [{ value: 'ht', label: 'Haïti' }] },
+    { name: 'detail', label: 'Detail', required: true, showWhen: { field: 'country', equals: 'ht' } },
+  ], steps: [['country'], ['detail']] }} validateAsync={validateAsync} onSubmit={onSubmit} />)
+  await user.selectOptions(screen.getByRole('combobox', { name: /country/i }), 'ht')
+  await user.click(screen.getByRole('button', { name: 'Suivant' }))
+  expect(validateAsync).toHaveBeenCalledWith({ country: 'ht' }, expect.any(AbortSignal))
+  await user.type(await screen.findByRole('textbox', { name: /detail/i }), 'Port-au-Prince')
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+  expect(onSubmit).toHaveBeenCalledWith({ country: 'ht', detail: 'Port-au-Prince' })
+})

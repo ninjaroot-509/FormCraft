@@ -7,13 +7,22 @@ const field = z.strictObject({
   label: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(1000).optional(),
   group: z.string().trim().min(1).max(200).optional(),
-  type: z.enum(['text', 'textarea']).optional(),
+  type: z.enum(['text', 'textarea', 'select']).optional(),
+  options: z.array(z.strictObject({
+    value: z.string().min(1).max(200).refine(value => value.trim() === value, 'Option value must not have surrounding whitespace'),
+    label: z.string().trim().min(1).max(200),
+  })).min(1).max(100).optional(),
   required: z.boolean().optional(),
   minLength: z.number().int().min(0).max(100_000).optional(),
   maxLength: z.number().int().min(0).max(100_000).optional(),
   showWhen: z.strictObject({ field: z.string(), equals: z.string().max(1000) }).optional(),
 }).refine(item => item.minLength === undefined || item.maxLength === undefined || item.minLength <= item.maxLength,
   'Minimum length must not exceed maximum length')
+  .refine(item => item.type === 'select'
+    ? !!item.options
+    : item.options === undefined, 'Only select fields require options')
+  .refine(item => !item.options || new Set(item.options.map(option => option.value)).size === item.options.length,
+    'Option values must be unique')
 
 const schema = z.strictObject({ fields: z.array(field).min(1).max(100), steps: z.array(z.array(z.string()).min(1).max(100)).min(1).max(100).optional() })
   .refine(({ fields, steps }) => !steps || (steps.flat().length === fields.length &&
