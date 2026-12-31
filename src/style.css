@@ -23,7 +23,7 @@ legend { color: #263853; font-size: .94rem; font-weight: 700; padding: 0 .4rem; 
 .field-card.is-dragging { opacity: .55; }
 .field-card.is-drop-target { border-color: #315ca6; box-shadow: 0 0 0 3px #315ca626; }
 .field-legend { display: inline-flex; align-items: center; gap: .8rem; }
-.drag-handle { display: inline-flex; align-items: center; gap: .2rem; color: #516987; background: #eff3f9; border-radius: .4rem; padding: .2rem .5rem; font-size: .78rem; font-weight: 600; cursor: grab; user-select: none; touch-action: none; }
+.drag-handle { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; color: #516987; background: #eff3f9; border-radius: .4rem; cursor: grab; user-select: none; touch-action: none; }
 .drag-handle:active { cursor: grabbing; }
 .field-actions { display: flex; flex-wrap: wrap; gap: .45rem; padding-top: .6rem; border-top: 1px solid #edf0f5; margin-top: 1.2rem; }
 .field-actions button { margin: 0; }
@@ -45,3 +45,8 @@ button:disabled { color: #8390a3; border-color: #e1e7ef; background: #f5f7fa; cu
 .preview form button[type='submit']:hover:not(:disabled) { background: #264b8a; }
 @media (max-width: 800px) { .workspace { grid-template-columns: minmax(0, 1fr); } .preview { position: static; max-height: none; overflow: visible; } }
 @media (max-width: 480px) { main { padding-top: 1.2rem; } .editor-heading { flex-direction: column; } .field-card, fieldset { padding-left: 1rem; padding-right: 1rem; } }
+
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; padding: 0; }
+.icon-button svg, .drag-handle svg { width: 1.15rem; height: 1.15rem; }
+.delete-button { color: #a43c3c; }
+.delete-button:hover:not(:disabled) { color: #8b2929; background: #fff4f3; border-color: #e1aaaa; }
